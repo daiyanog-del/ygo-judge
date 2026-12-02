@@ -3649,3 +3649,19 @@ def test_vice_requiem_keeps_its_decreased_level_under_skill_drain():
 
 def test_vice_requiem_still_forbids_non_ddd_special_summons_without_skill_drain():
     assert "Number 11: Big Eye" not in _vice_requiem_decreased([])
+
+
+# ---------------------------------------------------------------- Blue-Eyes Spirit Dragon summoned in chain: Cipher Spectrum still summons its target (FAQ 18176)
+def test_cipher_spectrum_summons_only_its_target_when_spirit_dragon_appears_in_chain():
+    d = start({"monsters": [{"card": "Galaxy-Eyes Cipher Dragon", "zone": 1, "materials": ["Cipher Wing", "Cipher Wing"]}],
+               "spells_traps": [{"card": "Cipher Spectrum", "face_up": False}], "extra_deck": ["Galaxy-Eyes Cipher Dragon"], "deck_filler": 5},
+              {"hand": ["Mystical Shine Ball"], "spells_traps": [{"card": "Raigeki Break", "face_up": False}, {"card": "Call of the Haunted", "face_up": False}],
+               "graveyard": [{"card": "Blue-Eyes Spirit Dragon", "properly_summoned": True}], "deck_filler": 5})
+    out = d.play([0, 0, 1, 0, 0, 1, 1, 1])
+    for _ in range(10):
+        if "Cipher Spectrum: " in out and "→ P1 GY" in out.split("Cipher Spectrum: ")[-1]:
+            break
+        out += d.play([1 if "Pass" in d.describe_decision() else 0])
+    assert "Blue-Eyes Spirit Dragon" in out and "Call of the Haunted" in out, out[-1500:]
+    after = out.split("Resolving Chain Link 1 (Cipher Spectrum)")[-1]
+    assert after.count("Galaxy-Eyes Cipher Dragon is Special Summoned") == 1, out[-1500:]

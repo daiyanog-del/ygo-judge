@@ -1,0 +1,40 @@
+diff --git a/official/c37343995.lua b/official/c37343995.lua
+index 533ad413..1cfd929b 100644
+--- a/official/c37343995.lua
++++ b/official/c37343995.lua
+@@ -60,7 +60,13 @@ function s.hsptg(e,tp,eg,ep,ev,re,r,rp,chk)
+ end
+ function s.hspop(e,tp,eg,ep,ev,re,r,rp)
+ 	local c=e:GetHandler()
+-	if not c:IsRelateToEffect(e) or Duel.IsPlayerAffectedByEffect(tp,CARD_BLUEEYES_SPIRIT) then return end
++	if not c:IsRelateToEffect(e) then return end
++	if Duel.IsPlayerAffectedByEffect(tp,CARD_BLUEEYES_SPIRIT) then --FAQ 18176 [card]: only this card is Special Summoned
++		if Duel.GetLocationCount(tp,LOCATION_MZONE)>0 then
++			Duel.SpecialSummon(c,0,tp,tp,false,false,POS_FACEUP)
++		end
++		return
++	end
+ 	if Duel.SpecialSummonStep(c,0,tp,tp,false,false,POS_FACEUP) and Duel.GetLocationCount(tp,LOCATION_MZONE)>0 then
+ 		Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_SPSUMMON)
+ 		local sc=Duel.SelectMatchingCard(tp,s.dspfilter,tp,LOCATION_DECK,0,1,1,nil,e,tp):GetFirst()
+diff --git a/official/c98905.lua b/official/c98905.lua
+index 85b69f8c..14609a7d 100644
+--- a/official/c98905.lua
++++ b/official/c98905.lua
+@@ -52,9 +52,14 @@ function s.target(e,tp,eg,ep,ev,re,r,rp,chk,chkc)
+ 	Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,g,2,tp,LOCATION_GRAVE|LOCATION_EXTRA)
+ end
+ function s.activate(e,tp,eg,ep,ev,re,r,rp)
+-	if Duel.IsPlayerAffectedByEffect(tp,CARD_BLUEEYES_SPIRIT) then return end
+-	if Duel.GetLocationCount(tp,LOCATION_MZONE)==0 or Duel.GetUsableMZoneCount(tp)<=1 then return end
+ 	local tc=Duel.GetFirstTarget()
++	if Duel.IsPlayerAffectedByEffect(tp,CARD_BLUEEYES_SPIRIT) then --FAQ 18176 [card]: only the target is Special Summoned from the GY
++		if Duel.GetLocationCount(tp,LOCATION_MZONE)>0 and tc:IsRelateToEffect(e) then
++			Duel.SpecialSummon(tc,0,tp,tp,false,false,POS_FACEUP)
++		end
++		return
++	end
++	if Duel.GetLocationCount(tp,LOCATION_MZONE)==0 or Duel.GetUsableMZoneCount(tp)<=1 then return end
+ 	if not tc:IsRelateToEffect(e) then return end
+ 	if Duel.SpecialSummonStep(tc,0,tp,tp,false,false,POS_FACEUP) then
+ 		Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_SPSUMMON)
