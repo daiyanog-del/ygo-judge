@@ -3781,3 +3781,161 @@ def test_decider_does_not_zero_black_pendant_when_not_chained_directly():
 def test_decider_zeroes_black_pendant_when_chained_directly():
     out = _decider_vs_black_pendant(pendant_first=False)
     assert "Destiny HERO - Decider" in out and "P1 takes 500 damage" not in out, out[-1500:]
+
+
+# ---------------------------------------------------------------- Q&A round 1202m (questions the AI answered wrong in the 11-23 accuracy run)
+def _bomber_with_soul_charge(ram_zone):
+    d = start({"hand": ["Soul Charge"], "monsters": [{"card": "Topologic Bomber Dragon", "zone": "EMZ left"}],
+               "graveyard": [{"card": "Honeybot", "properly_summoned": True}, "RAM Clouder"], "deck_filler": 10}, {"deck_filler": 10})
+    out = _until_offered(d, "Activate Soul Charge")
+    out += d.play([0, [0, 1], f"P1 Monster Zone {ram_zone}", "Face-up attack", "P1 Monster Zone 5"])
+    return out
+
+
+def test_topologic_bomber_ignores_the_link_zone_of_a_link_monster_summoned_at_the_same_time():
+    # FAQ 9922: Honeybot (zone 5) points at RAM Clouder (zone 4), but both arrived together; neither is in the Bomber's zones
+    assert "destroyed by an effect" not in _bomber_with_soul_charge(4)
+
+
+def test_topologic_bomber_triggers_for_a_monster_summoned_to_its_own_link_zone():
+    assert "RAM Clouder: P1 Monster Zone 1 → P1 GY — destroyed by an effect" in _bomber_with_soul_charge(1)
+
+
+def _master_peace_stolen(steps):
+    d = start({"monsters": [{"card": "Master Peace, the True Dracoverlord", "zone": 1, "summoned": "tribute", "summoned_from": "hand"},
+                            {"card": "Blue-Eyes White Dragon", "zone": 2}],
+               "spells_traps": [{"card": "Raigeki", "face_up": False}], "deck_filler": 10},
+              {"spells_traps": [{"card": "Snatch Steal", "face_up": False}], "deck_filler": 10})
+    out = ""
+    for s in ["End the turn", "Activate Snatch Steal", "Master Peace", "End the turn"] + steps:
+        out += _until_offered(d, s)
+    assert "destroyed" in out, out[-1500:]
+    return d.describe_decision()
+
+
+def test_master_peace_destroyed_by_battle_on_the_opponents_field_lets_its_owner_skip_their_main_phase():
+    # FAQ 15785 (A)
+    text = _master_peace_stolen(["Enter the Battle Phase", "Attack with Blue-Eyes White Dragon", "Master Peace"])
+    assert "activate/use the effect of Master Peace" in text, text
+
+
+def test_master_peace_destroyed_by_an_effect_on_the_opponents_field_cannot_use_its_effect():
+    # FAQ 15785 (B)
+    text = _master_peace_stolen(["Activate Raigeki"])
+    assert "Master Peace" not in text, text
+
+
+MUSKET_P1 = {"hand": ["Magical Musket - Steady Hands"], "monsters": [{"card": "Magical Musketeer Doc", "zone": 1, "summoned": "normal"}],
+             "deck_filler": 10}
+
+
+def test_steady_hands_can_target_a_musketeer_whose_direct_attack_was_redirected_by_a_replay():
+    # FAQ 21307
+    d = start(MUSKET_P1, {"spells_traps": [{"card": "Call of the Haunted", "face_up": False}], "graveyard": ["Battle Ox"], "deck_filler": 10})
+    for s in ["End the turn", "End the turn", "Enter the Battle Phase", "Attack with Magical Musketeer Doc", "Activate Call of the Haunted"]:
+        _until_offered(d, s)
+    d.play([0, "Yes", "Battle Ox"])  # zone, continue the attack, new target
+    _until_offered(d, "Activate Magical Musket - Steady Hands")
+
+
+def test_steady_hands_cannot_target_a_musketeer_declaring_or_having_made_a_direct_attack():
+    d = start(MUSKET_P1, {"deck_filler": 10})
+    for s in ["End the turn", "End the turn", "Enter the Battle Phase"]:
+        _until_offered(d, s)
+    out = _until_offered(d, "Attack with Magical Musketeer Doc")
+    for _ in range(20):
+        assert "Activate Magical Musket - Steady Hands" not in d.describe_decision(), out[-1500:]
+        if "Battle Phase: choose an action" in d.describe_decision():
+            break
+        labels = [o.label for o in d.decision.options]
+        out += d.play([next((l for l in labels if l.startswith(("Pass", "No"))), 0)])
+    assert damage(out)["P2"] == 1400
+    d.play(["Go to Main Phase 2"])
+    assert "Activate Magical Musket - Steady Hands" not in d.describe_decision()
+
+
+def _ancient_chant_with_seraphinite(ways):
+    d = start({"hand": ["Ancient Chant", "Mystical Shine Ball", "Mystical Shine Ball"],
+               "monsters": [{"card": "Gem-Knight Seraphinite", "zone": 3, "summoned": "fusion", "properly_summoned": True}],
+               "deck": ["The Winged Dragon of Ra"], "deck_filler": 10}, {"deck_filler": 10})
+    _until_offered(d, "Main Phase 1: choose an action")
+    for way in ways:  # "Normal Summon" (the normal one) or "Normal Summon (Gem-Knight Seraphinite)"
+        out = d.play(["Normal Summon Mystical Shine Ball"])
+        if "choose an option" in d.describe_decision():
+            out += d.play([way])
+        else:
+            assert way == "Normal Summon", d.describe_decision()
+        out += _until_offered(d, "Main Phase 1: choose an action")
+        assert "P1 Normal Summons Mystical Shine Ball" in out, out[-800:]
+    return d.describe_decision()
+
+
+def test_ancient_chant_can_be_activated_before_using_seraphinites_extra_summon():
+    # FAQ 23025 (A)(C)
+    assert "Activate Ancient Chant" in _ancient_chant_with_seraphinite([])
+    assert "Activate Ancient Chant" in _ancient_chant_with_seraphinite(["Normal Summon"])
+
+
+def test_ancient_chant_cannot_be_activated_after_using_seraphinites_extra_summon():
+    # FAQ 23025 (B)
+    assert "Activate Ancient Chant" not in _ancient_chant_with_seraphinite(["Normal Summon (Gem-Knight Seraphinite)"])
+    assert "Activate Ancient Chant" not in _ancient_chant_with_seraphinite(["Normal Summon", "Normal Summon"])
+
+
+def _heraldry(extra):
+    d = start({"hand": ["Advanced Heraldry Art"], "graveyard": ["Heraldic Beast Gryphon", "Heraldic Beast Stad Whale"],
+               "extra_deck": extra, "deck_filler": 10}, {"deck_filler": 10})
+    _until_offered(d, "Main Phase 1: choose an action")
+    return d
+
+
+def test_advanced_heraldry_art_needs_an_xyz_monster_that_does_not_rely_on_gryphon_counting_as_two():
+    # FAQ 24137 (A)
+    assert "Activate Advanced Heraldry Art" not in _heraldry(["Number 69: Heraldry Crest"]).describe_decision()
+
+
+def test_advanced_heraldry_art_can_still_summon_number_69_with_gryphon_counting_as_two():
+    # FAQ 24137 (B)
+    d = _heraldry(["Number 69: Heraldry Crest", "Number 18: Heraldry Patriarch"])
+    out = d.play(["Activate Advanced Heraldry Art"])
+    for _ in range(12):
+        text = d.describe_decision()
+        if "Number 69: Heraldry Crest" in text and "Number 18" in text:
+            out += d.play(["Number 69: Heraldry Crest"])
+            break
+        out += d.play([0])
+    for _ in range(8):
+        if "choose an action" in d.describe_decision():
+            break
+        out += d.play([0])
+    assert "Number 69: Heraldry Crest is Xyz Summoned" in out or "Number 69: Heraldry Crest is Special Summoned" in out, out[-1500:]
+
+
+def test_blue_eyes_tyrant_dragon_cannot_be_special_summoned_by_metamorphosis():
+    # FAQ 20 (A)
+    d = start({"hand": ["Metamorphosis"], "monsters": [{"card": "Blue-Eyes White Dragon", "zone": 3}],
+               "extra_deck": ["Blue-Eyes Tyrant Dragon"], "deck_filler": 10}, {"deck_filler": 10})
+    _until_offered(d, "Main Phase 1: choose an action")
+    assert "Activate Metamorphosis" not in d.describe_decision()
+
+
+def test_blue_eyes_tyrant_dragon_can_still_be_fusion_summoned():
+    d = start({"hand": ["Polymerization", "Blue-Eyes White Dragon", "Luster Dragon"], "extra_deck": ["Blue-Eyes Tyrant Dragon"],
+               "deck_filler": 10}, {"deck_filler": 10})
+    _until_offered(d, "Main Phase 1: choose an action")
+    assert "Activate Polymerization" in d.describe_decision()
+
+
+def test_retaliating_c_applies_again_after_being_banished_temporarily():
+    # FAQ 15447 (B)
+    d = start({"hand": ['Retaliating "C"', "Pot of Greed"],
+               "monsters": [{"card": "S:P Little Knight", "zone": "EMZ left", "summoned": "link", "properly_summoned": True}], "deck_filler": 10},
+              {"hand": ["Monster Reborn", "Pot of Greed"], "graveyard": ["Mystical Shine Ball"], "deck_filler": 10})
+    out = ""
+    for s in ["End the turn", "Activate Monster Reborn", 'Activate Retaliating "C"', "Face-up attack", "Activate Pot of Greed",
+              "Activate S:P Little Knight", "Select Mystical Shine Ball", 'Select Retaliating "C"', "End the turn", "Activate Pot of Greed"]:
+        out += _until_offered(d, s)
+    out += _until_offered(d, "Main Phase 1: choose an action")
+    assert 'Retaliating "C": P1 Monster Zone 1 → P1 banished' in out, out[-2500:]
+    assert 'Retaliating "C": P1 banished → P1 Monster Zone' in out, out[-2500:]
+    assert "Pot of Greed: P1 Spell & Trap Zone 1 → P1 banished" in out, out[-1500:]

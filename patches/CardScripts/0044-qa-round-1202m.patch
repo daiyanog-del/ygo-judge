@@ -1,0 +1,137 @@
+diff --git a/official/c11443677.lua b/official/c11443677.lua
+index f24e443e..0c553333 100644
+--- a/official/c11443677.lua
++++ b/official/c11443677.lua
+@@ -6,6 +6,13 @@ function s.initial_effect(c)
+ 	--Fusion Summon
+ 	c:EnableReviveLimit()
+ 	Fusion.AddProcMix(c,true,true,CARD_BLUEEYES_W_DRAGON,aux.FilterBoolFunctionEx(Card.IsRace,RACE_DRAGON))
++	--judgeman: must be Fusion Summoned or Special Summoned by its own procedure from the Extra Deck (FAQ 20)
++	local e0=Effect.CreateEffect(c)
++	e0:SetType(EFFECT_TYPE_SINGLE)
++	e0:SetProperty(EFFECT_FLAG_CANNOT_DISABLE+EFFECT_FLAG_UNCOPYABLE)
++	e0:SetCode(EFFECT_SPSUMMON_CONDITION)
++	e0:SetValue(aux.fuslimit)
++	c:RegisterEffect(e0)
+ 	--Alt. Special Summon procedure
+ 	local e1=Effect.CreateEffect(c)
+ 	e1:SetType(EFFECT_TYPE_FIELD)
+diff --git a/official/c12800564.lua b/official/c12800564.lua
+index 0618414a..dde87428 100644
+--- a/official/c12800564.lua
++++ b/official/c12800564.lua
+@@ -60,8 +60,9 @@ function s.negop(e,tp,eg,ep,ev,re,r,rp)
+ end
+ function s.skipcon(e,tp,eg,ep,ev,re,r,rp)
+ 	local c=e:GetHandler()
+-	return (c:IsReason(REASON_BATTLE) or (c:IsReason(REASON_EFFECT) and rp==1-tp)) and c:IsTributeSummoned()
+-		and c:IsPreviousLocation(LOCATION_MZONE) and c:IsPreviousControler(tp)
++	--judgeman: destroyed by battle on the opponent's field also counts for the owner; by effect, only on your field by the opponent's effect (FAQ 15785)
++	return (c:IsReason(REASON_BATTLE) or (c:IsReason(REASON_EFFECT) and rp==1-tp and c:IsPreviousControler(tp))) and c:IsTributeSummoned()
++		and c:IsPreviousLocation(LOCATION_MZONE)
+ end
+ function s.skipop(e,tp,eg,ep,ev,re,r,rp)
+ 	local oppo_main1_flag=nil
+diff --git a/official/c46502744.lua b/official/c46502744.lua
+index fa87fd32..f3c7cc46 100644
+--- a/official/c46502744.lua
++++ b/official/c46502744.lua
+@@ -52,7 +52,8 @@ function s.spop(e,tp,eg,ep,ev,re,r,rp)
+ 	local c=e:GetHandler()
+ 	if not c:IsRelateToEffect(e) then return end
+ 	if Duel.SpecialSummonStep(c,0,tp,tp,false,false,POS_FACEUP)~=0 then
+-		c:RegisterFlagEffect(id+1,RESET_EVENT|(RESETS_STANDARD&~RESET_TOFIELD),0,1)
++		--judgeman: keeps applying after being banished temporarily and returning (FAQ 15447)
++		c:RegisterFlagEffect(id+1,RESET_EVENT|(RESETS_STANDARD&~(RESET_TOFIELD|RESET_TEMP_REMOVE|RESET_LEAVE)),0,1)
+ 		Duel.SpecialSummonComplete()
+ 	end
+ end
+diff --git a/official/c5821478.lua b/official/c5821478.lua
+index fe65a0b3..11b8e76c 100644
+--- a/official/c5821478.lua
++++ b/official/c5821478.lua
+@@ -37,7 +37,8 @@ end
+ function s.descon(e,tp,eg,ep,ev,re,r,rp)
+ 	if eg:IsContains(e:GetHandler()) then return false end
+ 	for tc in aux.Next(Duel.GetMatchingGroup(Card.IsType,tp,LOCATION_MZONE,LOCATION_MZONE,nil,TYPE_LINK)) do
+-		if eg:IsExists(s.cfilter,1,nil,tc) then return true end
++		--judgeman: only Link monsters already on the field count, not ones Special Summoned in the same event (FAQ 9922)
++		if not eg:IsContains(tc) and eg:IsExists(s.cfilter,1,nil,tc) then return true end
+ 	end
+ 	return false
+ end
+diff --git a/official/c61314842.lua b/official/c61314842.lua
+index 93426e40..2ab79b3e 100644
+--- a/official/c61314842.lua
++++ b/official/c61314842.lua
+@@ -19,6 +19,10 @@ end
+ function s.xyzfilter(c,mg,tp,chk)
+ 	return c:IsXyzSummonable(nil,mg,2,2) and (not chk or Duel.GetLocationCountFromEx(tp,tp,mg,c)>0)
+ end
++--judgeman: an Xyz Monster that can be Xyz Summoned without treating "Heraldic Beast Gryphon" as 2 materials must exist (FAQ 24137)
++function s.plainxyzfilter(c,mg)
++	return (not c.minxyzct or c.minxyzct<=2) and c:IsXyzSummonable(nil,mg,2,2)
++end
+ function s.mfilter1(c,mg,exg,tp)
+ 	return mg:IsExists(s.mfilter2,1,c,c,exg,tp)
+ end
+@@ -28,6 +32,7 @@ end
+ function s.rescon(exg)
+ 	return function(sg)
+ 		return #sg==2 and exg:IsExists(Card.IsXyzSummonable,1,nil,nil,sg,2,2)
++			and Duel.IsExistingMatchingCard(s.plainxyzfilter,sg:GetFirst():GetControler(),LOCATION_EXTRA,0,1,nil,sg)
+ 	end
+ end
+ function s.target(e,tp,eg,ep,ev,re,r,rp,chk,chkc)
+@@ -37,7 +42,8 @@ function s.target(e,tp,eg,ep,ev,re,r,rp,chk,chkc)
+ 		and Duel.IsPlayerCanSpecialSummonCount(tp,2)
+ 		and not Duel.IsPlayerAffectedByEffect(tp,CARD_BLUEEYES_SPIRIT)
+ 		and Duel.GetLocationCount(tp,LOCATION_MZONE)>1
+-		and Duel.IsExistingMatchingCard(s.xyzfilter,tp,LOCATION_EXTRA,0,1,nil,mg) end
++		and Duel.IsExistingMatchingCard(s.xyzfilter,tp,LOCATION_EXTRA,0,1,nil,mg)
++		and Duel.IsExistingMatchingCard(s.plainxyzfilter,tp,LOCATION_EXTRA,0,1,nil,mg) end
+ 	local exg=Duel.GetMatchingGroup(s.xyzfilter,tp,LOCATION_EXTRA,0,nil,mg)
+ 	local sg=aux.SelectUnselectGroup(mg,e,tp,2,2,s.rescon(exg),1,tp,HINTMSG_SPSUMMON)
+ 	Duel.SetTargetCard(sg)
+diff --git a/official/c67901914.lua b/official/c67901914.lua
+index 659f15c3..80b73950 100644
+--- a/official/c67901914.lua
++++ b/official/c67901914.lua
+@@ -21,6 +21,12 @@ function s.initial_effect(c)
+ 		ge1:SetCode(EVENT_ATTACK_ANNOUNCE)
+ 		ge1:SetOperation(s.checkop)
+ 		Duel.RegisterEffect(ge1,0)
++		--judgeman: a direct attack redirected to a monster (e.g. by a replay) no longer counts (FAQ 21307)
++		local ge2=Effect.CreateEffect(c)
++		ge2:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
++		ge2:SetCode(EVENT_BE_BATTLE_TARGET)
++		ge2:SetOperation(s.retargetop)
++		Duel.RegisterEffect(ge2,0)
+ 	end)
+ end
+ s.listed_series={SET_MAGICAL_MUSKET}
+@@ -33,6 +39,10 @@ end
+ function s.filter(c)
+ 	return c:IsFaceup() and c:IsSetCard(SET_MAGICAL_MUSKET) and c:GetFlagEffect(id)==0
+ end
++function s.retargetop(e,tp,eg,ep,ev,re,r,rp)
++	local a=Duel.GetAttacker()
++	if a and Duel.GetAttackTarget() and Duel.GetAttackTarget():IsMonster() then a:ResetFlagEffect(id) end
++end
+ function s.target(e,tp,eg,ep,ev,re,r,rp,chk,chkc)
+ 	if chkc then return chkc:IsLocation(LOCATION_MZONE) and chkc:IsControler(tp) and s.filter(chkc) end
+ 	if chk==0 then return Duel.IsExistingTarget(s.filter,tp,LOCATION_MZONE,0,1,nil) end
+diff --git a/official/c78665705.lua b/official/c78665705.lua
+index 4a84d837..cd34f124 100644
+--- a/official/c78665705.lua
++++ b/official/c78665705.lua
+@@ -10,7 +10,8 @@ function s.initial_effect(c)
+ 	e1:SetType(EFFECT_TYPE_ACTIVATE)
+ 	e1:SetCode(EVENT_FREE_CHAIN)
+ 	e1:SetCountLimit(1,id,EFFECT_COUNT_CODE_OATH)
+-	e1:SetCondition(function(e,tp) return Duel.IsPlayerCanSummon(tp) and Duel.IsPlayerCanAdditionalTributeSummon(tp) end)
++	--judgeman: cannot be activated after an additional Normal Summon (e.g. by Gem-Knight Seraphinite) was already used this turn (FAQ 23025)
++	e1:SetCondition(function(e,tp) return Duel.IsPlayerCanSummon(tp) and Duel.IsPlayerCanAdditionalTributeSummon(tp) and Duel.IsPlayerCanAdditionalSummon(tp) end)
+ 	e1:SetTarget(s.target)
+ 	e1:SetOperation(s.activate)
+ 	c:RegisterEffect(e1)
