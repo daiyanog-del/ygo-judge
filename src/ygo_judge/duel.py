@@ -80,6 +80,19 @@ class Decision:
     hint: str = ""
 
 
+def _is_number_choice(d: Decision, choice) -> bool:
+    """True when `choice` picks options by their numbers (an int, a digit string that is not an option's label, or a list of those)."""
+    if isinstance(choice, bool):
+        return False
+    if isinstance(choice, int):
+        return True
+    if isinstance(choice, str):
+        return choice.strip().isdigit() and not any(o.label == choice.strip() for o in d.options)
+    if isinstance(choice, list):
+        return bool(choice) and all(_is_number_choice(d, c) for c in choice)
+    return False
+
+
 def _i32(value: int) -> bytes:
     return struct.pack("<i", value)
 
@@ -239,13 +252,21 @@ class Duel:
     # ------------------------------------------------------------------ playing
     def play(self, choices: list) -> str:
         """Answer decisions with `choices` (each used at the first decision it fits), handle
-        trivial decisions automatically, and stop at the next real decision."""
+        trivial decisions automatically, and stop at the next real decision. A number (also "2" or [2])
+        is not used for a decision of the other player than the one being answered: play stops there."""
         self.ensure_valid()
         start, errors = len(self.log), len(self.errors)
         queue, notes = deque(choices), []
+        # Numbers refer to the options of the decision the agent saw. Once the other player has to
+        # decide, stop and show that decision instead of answering it with a leftover number
+        # (FAQ 23050: a listed target pick ran on into the opponent's chain window and passed it).
+        seen_player = self.decision.player if self.decision is not None else None
         for _ in range(MAX_STEPS):
             d = self.decision
             if d is None:
+                break
+            if queue and d.player != seen_player and d.auto is None and _is_number_choice(d, queue[0]):
+                notes.append(f"Stopped: P{d.player + 1} has to decide now; choose from these options (unused: {list(queue)}).")
                 break
             finish = self._finish_unselect
             self._finish_unselect = False

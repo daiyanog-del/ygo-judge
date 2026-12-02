@@ -656,20 +656,20 @@ def control_then_banish(take, steps):
         p1["monsters"] = [{"card": "Number 11: Big Eye", "materials": ["Mystical Shine Ball", "Mystical Shine Ball"], "zone": 3}]
     d = start(p1, {"monsters": [{"card": "Blue-Eyes White Dragon"}], "deck_filler": 5})
     for s in steps:
-        d.play(s)
+        _play_each(d, s)
     return d.board()
 
 
 def test_change_of_heart_control_ends_when_the_monster_is_banished_temporarily():
-    board = control_then_banish("coh", [["Activate Change of Heart", 0, "Blue-Eyes White Dragon", 0],
-                                        ["Activate Interdimensional Matter Forwarder", "Blue-Eyes White Dragon", 0, 0]])
+    board = control_then_banish("coh", [["Activate Change of Heart", 0, 0],
+                                        ["Activate Interdimensional Matter Forwarder", 0, 0]])
     p2 = board.split("P2:")[1]
     assert "Blue-Eyes White Dragon" in p2  # back to its owner at once
 
 
 def test_big_eye_control_is_kept_after_a_temporary_banish():
     # guard: control with no set period stays (FAQ 17476 (A))
-    board = control_then_banish("bigeye", [["Activate Number 11: Big Eye", 0, "Blue-Eyes White Dragon", 0],
+    board = control_then_banish("bigeye", [["Activate Number 11: Big Eye", 0, 0],
                                            ["Activate Interdimensional Matter Forwarder", "Blue-Eyes White Dragon", 0]])
     p1 = board.split("P2:")[0]
     assert "Blue-Eyes White Dragon" in p1
@@ -1093,7 +1093,7 @@ def test_tellus_can_activate_with_a_tellus_wing_token_equipped_in_your_spell_tra
     d = start({"hand": ["Fissure", "Pot of Greed"], "monsters": [{"card": "Thousand-Eyes Restrict", "summoned": "fusion"}],
                "graveyard": ["Tellus the Little Angel"], "deck_filler": 10},
               {"monsters": [{"card": "Tellus the Little Angel"}], "deck_filler": 10})
-    d.play(["Activate Fissure (P1 hand)", 0, "Yes", 0, "Face-up attack"])  # P2's Tellus makes a token
+    _play_each(d, ["Activate Fissure (P1 hand)", 0, "Yes", 0, "Face-up attack"])  # P2's Tellus makes a token
     out = d.play(['Activate Thousand-Eyes Restrict (P1 Monster Zone 1): "Equip"', "P1 Spell & Trap Zone 1"])
     assert "Tellus Wing Token (P1 Spell & Trap Zone 1) is equipped to Thousand-Eyes Restrict" in out
     assert "Activate Tellus the Little Angel (P1 GY)" in d.describe_decision()
@@ -1113,7 +1113,7 @@ def test_underclock_taker_that_left_the_field_does_not_lower_atk():
     # FAQ 21486: if Underclock Taker is no longer on the field at resolution, nothing happens.
     d = start({"monsters": [{"card": "Underclock Taker", "zone": "EMZ left"}, {"card": "Excode Talker", "zone": 2}], "deck_filler": 10},
               {"monsters": [{"card": "Summoned Skull"}], "spells_traps": [{"card": "Compulsory Evacuation Device"}], "deck_filler": 10})
-    out = d.play([1, 1, 0, 0, "Underclock Taker (P1 Extra Monster Zone left)"])
+    out = _play_each(d, [1, 1, 0, 0, "Underclock Taker (P1 Extra Monster Zone left)"])
     assert "Underclock Taker: P1 Extra Monster Zone left → P1 Extra Deck" in out
     assert "Summoned Skull, face-up Attack, ATK 2500" in d.board()
 
@@ -3211,7 +3211,7 @@ def test_an_effect_negated_by_forbidden_chalice_stays_negated_after_book_of_moon
     d = start({"spells_traps": [{"card": "The Sun God's Protector - Egyptian God Slime", "face_up": False}], "deck": ["Sun God Unification"],
                "deck_filler": 10},
               {"spells_traps": [{"card": "Book of Moon", "face_up": False}, {"card": "Forbidden Chalice", "face_up": False}], "deck_filler": 10}, seed=1)
-    out = d.play([0, 0, 0, 0, 0, 0])
+    out = _play_each(d, [0, 0, 0, 0, 0, 0])
     assert "Resolving Chain Link 2 (Book of Moon)" in out, out
     assert "Chain Link 1 (The Sun God's Protector - Egyptian God Slime): its effect is negated" in out, out
     assert "Sun God Unification: P1 Deck → P1 hand" not in out, out
@@ -3415,7 +3415,7 @@ def test_gnomaterial_still_applies_to_a_target_turned_face_down_in_the_chain():
     d = start({"hand": [83764718, "Summoned Skull"], "monsters": [{"card": "Subterror Guru", "zone": 1, "position": "attack"}],
                "graveyard": [{"card": "Subterror Behemoth Umastryx", "properly_summoned": True}], "deck_filler": 10},
               {"hand": ["Gnomaterial"], "deck_filler": 10}, seed=1)
-    out = d.play([0, 0, 0, 0, 1, 0, 1, 0, 0])
+    out = _play_each(d, [0, 0, 0, 0, 1, 0, 1, 0, 0])
     assert "Subterror Behemoth Umastryx" in out and "face-down Defense" in out and "Gnomaterial" in out, out
     out += d.play(["Normal Summon Summoned Skull"])
     assert "Subterror Guru" in d.describe_decision() and "Umastryx" not in d.describe_decision(), out + d.describe_decision()
@@ -3469,7 +3469,7 @@ def test_dinomight_knight_cannot_activate_a_trap_from_the_deck_under_jinzo():
     d = start({"monsters": [{"card": "Dinomight Knight, the True Dracofighter", "zone": 2, "summoned": "tribute", "summoned_from": "hand"}],
                "deck": ["True Draco Apocalypse"], "deck_filler": 5},
               {"hand": ["Upstart Goblin"], "monsters": [{"card": "Jinzo", "zone": 3}], "deck_filler": 5}, seed=1)
-    out = d.play([[1], [0], [0], [0]])
+    out = _play_each(d, [[1], [0], [0], [0]])
     assert "True Draco Apocalypse: P1 Deck → P1 hand" in out and "Activate it" not in d.describe_decision(), out + d.describe_decision()
 
 
@@ -3657,7 +3657,7 @@ def test_cipher_spectrum_summons_only_its_target_when_spirit_dragon_appears_in_c
                "spells_traps": [{"card": "Cipher Spectrum", "face_up": False}], "extra_deck": ["Galaxy-Eyes Cipher Dragon"], "deck_filler": 5},
               {"hand": ["Mystical Shine Ball"], "spells_traps": [{"card": "Raigeki Break", "face_up": False}, {"card": "Call of the Haunted", "face_up": False}],
                "graveyard": [{"card": "Blue-Eyes Spirit Dragon", "properly_summoned": True}], "deck_filler": 5})
-    out = d.play([0, 0, 1, 0, 0, 1, 1, 1])
+    out = _play_each(d, [0, 0, 1, 0, 0, 1, 1, 1])
     for _ in range(10):
         if "Cipher Spectrum: " in out and "→ P1 GY" in out.split("Cipher Spectrum: ")[-1]:
             break
@@ -3668,6 +3668,16 @@ def test_cipher_spectrum_summons_only_its_target_when_spirit_dragon_appears_in_c
 
 
 # ---------------------------------------------------------------- Q&A round 1202d
+def _play_each(d, choices):
+    """Send the choices one per call, so numbers can also answer the other player's decisions in turn."""
+    out = ""
+    for c in choices:
+        step = d.play([c])
+        assert "not used" not in step and "doesn't fit" not in step, step[-800:]
+        out += step
+    return out
+
+
 def _until_offered(d, want, limit=20):
     """Answer Pass/No (or the first option for zones and positions) until `want` is offered, then choose it."""
     out = ""
@@ -3962,3 +3972,34 @@ def test_moon_dance_ritual_is_still_attached_normally():
         out += _until_offered(d, s)
     out += _until_offered(d, "Main Phase 1: choose an action")
     assert "Moon Dance Ritual (P1 Spell & Trap Zone 1) becomes Xyz Material" in out, out[-1500:]
+
+
+def test_a_listed_number_does_not_answer_the_opponents_chain_window():
+    # FAQ 23050: picking the 2nd target with [0, 2] must not pass P2's response with the leftover 2
+    d = start({"hand": ["Unchained Malevolent Magistrate Kamura"], "monsters": [{"card": "Dark Magician", "zone": 1}],
+               "spells_traps": [{"card": "Mystical Space Typhoon", "face_up": False}], "deck_filler": 12},
+              {"hand": ["Dominus Purge", "Ash Blossom & Joyous Spring"], "deck_filler": 10})
+    _until_offered(d, "Activate Unchained Malevolent Magistrate Kamura")
+    d.play([0])
+    out = d.play([0, 2])
+    assert "Decision for P2" in out and "Activate Ash Blossom" in out and "Activate Dominus Purge" in out, out[-1500:]
+    assert "Resolving Chain Link 1" not in out, out[-1500:]
+
+
+@pytest.mark.parametrize("leftover", ["2", [2]])
+def test_a_listed_number_written_as_text_or_a_list_does_not_answer_the_opponent(leftover):
+    d = start({"hand": ["Unchained Malevolent Magistrate Kamura"], "monsters": [{"card": "Dark Magician", "zone": 1}],
+               "spells_traps": [{"card": "Mystical Space Typhoon", "face_up": False}], "deck_filler": 12},
+              {"hand": ["Dominus Purge", "Ash Blossom & Joyous Spring"], "deck_filler": 10})
+    _until_offered(d, "Activate Unchained Malevolent Magistrate Kamura")
+    d.play([0])
+    out = d.play([0, leftover])
+    assert "Decision for P2" in out and "Resolving Chain Link 1" not in out, out[-1500:]
+
+
+def test_listed_numbers_still_walk_through_the_same_players_decisions():
+    d = start({"hand": ["Unchained Malevolent Magistrate Kamura"], "monsters": [{"card": "Dark Magician", "zone": 1}],
+               "spells_traps": [{"card": "Mystical Space Typhoon", "face_up": False}], "deck_filler": 12}, {"deck_filler": 10})
+    _until_offered(d, "Activate Unchained Malevolent Magistrate Kamura")
+    out = d.play([0, 0, 0, 0])
+    assert "Unchained Malevolent Magistrate Kamura is Special Summoned" in out, out[-1500:]

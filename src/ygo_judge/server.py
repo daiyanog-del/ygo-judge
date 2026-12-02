@@ -56,7 +56,8 @@ Do not infer that an effect is legal from card text or FAQ alone; reproduce its 
    a used once-per-turn effect) have to be played out.
 3. Answer decisions with choose. Every decision lists numbered options for one player; answer with the
    integer index or the option's text (numeric strings match numeric labels). You can queue several
-   choices; each is used at the first decision it fits. Only windows with no legal responses and
+   choices; each is used at the first decision it fits, but numbers are not used for the other
+   player's decision (the queue stops there). Only windows with no legal responses and
    forced single choices are skipped.
    Choose zones, positions, card order and rock-paper-scissors explicitly; pass legal responses explicitly.
 4. An option that isn't listed is not legal right now: "can X respond here?" is answered by whether
@@ -179,7 +180,7 @@ def start_duel(setup: Setup) -> str:
 def choose(duel_id: str, choices: list[int | str | list[int | str]]) -> str:
     """Answer decisions in a duel. Each choice is an option number, (part of) an option's text, or a
     list of those for decisions that pick several things. Choices are used in order, each at the first
-    decision it fits. Only forced single choices and response windows with no legal effects are
+    decision it fits; numbers stop at a decision of the other player. Only forced single choices and response windows with no legal effects are
     handled automatically. Every legal response, zone, position and ordering choice is shown.
     Integer choices are zero-based indices; strings match option text first, including numeric labels.
     Returns what happened and the next decision."""
