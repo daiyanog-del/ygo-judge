@@ -3665,3 +3665,91 @@ def test_cipher_spectrum_summons_only_its_target_when_spirit_dragon_appears_in_c
     assert "Blue-Eyes Spirit Dragon" in out and "Call of the Haunted" in out, out[-1500:]
     after = out.split("Resolving Chain Link 1 (Cipher Spectrum)")[-1]
     assert after.count("Galaxy-Eyes Cipher Dragon is Special Summoned") == 1, out[-1500:]
+
+
+# ---------------------------------------------------------------- Q&A round 1202d
+def _until_offered(d, want, limit=20):
+    """Answer Pass/No (or the first option for zones and positions) until `want` is offered, then choose it."""
+    out = ""
+    for _ in range(limit):
+        text = d.describe_decision()
+        if want in text:
+            if want.endswith("choose an action"):
+                return out
+            return out + d.play([want])
+        labels = [o.label for o in d.decision.options]
+        out += d.play([next((l for l in labels if l.startswith(("Pass", "No"))), 0)])
+    raise AssertionError(f"never offered: {want} / {out[-1500:]}")
+
+
+def test_anti_raigeki_cannot_be_activated_when_the_opponent_has_no_monsters():
+    # FAQ 15304
+    d = start({"monsters": [{"card": "Mystical Shine Ball", "position": "set"}, {"card": "Mystical Shine Ball", "position": "set"}],
+               "spells_traps": [{"card": "Anti Raigeki", "face_up": False}], "deck_filler": 10},
+              {"hand": ["Raigeki"], "deck_filler": 10})
+    pick(d, "End the turn")
+    pick(d, "Activate Raigeki")
+    out = d.play([0]) if "choose a zone" in d.describe_decision() else ""
+    assert "Activate Anti Raigeki" not in d.describe_decision(), out[-800:]
+
+
+def test_kewl_tune_cue_does_nothing_under_artifact_lancea():
+    # FAQ 23580: not even excavating
+    d = start({"hand": ["Kewl Tune Cue"], "monsters": [{"card": "Harpie Harpist"}], "extra_deck": ["Black Rose Dragon"], "deck_filler": 10},
+              {"hand": ["Artifact Lancea"], "deck_filler": 10})
+    out = _until_offered(d, "Normal Summon Kewl Tune Cue")
+    out += _until_offered(d, "Special Summon Black Rose Dragon")
+    out += _until_offered(d, "Activate Kewl Tune Cue")
+    out += _until_offered(d, "Activate Artifact Lancea")
+    for _ in range(8):
+        if "Resolving Chain Link 1" in out:
+            break
+        labels = [o.label for o in d.decision.options]
+        out += d.play([next((l for l in labels if l.startswith(("Pass", "No"))), 0)])
+    assert "Resolving Chain Link 1" in out, out[-1500:]
+    assert "Revealed from the top" not in out.split("Resolving Chain Link 1")[-1], out[-1500:]
+
+
+def test_opponent_can_respond_to_fusion_duplication_copying_super_polymerization():
+    # FAQ 23947 (B)
+    d = start({"monsters": [{"card": "Dark Magician"}, {"card": "Red-Eyes Black Dragon"}], "graveyard": ["Super Polymerization"],
+               "spells_traps": [{"card": "Fusion Duplication", "face_up": False}], "extra_deck": ["Red-Eyes Dark Dragoon"], "deck_filler": 10},
+              {"spells_traps": [{"card": "Book of Moon", "face_up": False}], "deck_filler": 10})
+    out = pick(d, "Activate Fusion Duplication")
+    for _ in range(6):
+        text = d.describe_decision()
+        if "Activate Book of Moon" in text or "Resolving Chain Link 1" in out:
+            break
+        out += d.play([0])
+    assert "Activate Book of Moon" in d.describe_decision(), out[-1500:]
+
+
+def test_ash_blossom_can_respond_to_trackblack():
+    # FAQ 22542
+    d = start({"monsters": [{"card": "Trackblack", "zone": "EMZ left"}, {"card": "Powercode Talker", "zone": 3, "summoned": "link"}], "deck_filler": 10},
+              {"hand": ["Ash Blossom & Joyous Spring"], "deck_filler": 10})
+    d.play(["Activate Trackblack"])
+    assert "Activate Ash Blossom" in d.describe_decision()
+
+
+def test_book_of_moon_cannot_target_a_trap_monster_after_left_arm_offering():
+    # FAQ 17852
+    d = start({"hand": ["Left Arm Offering", "Mystical Shine Ball", "Mystical Shine Ball"], "deck": ["Pot of Greed"],
+               "spells_traps": [{"card": "Embodiment of Apophis", "face_up": False}, {"card": "Book of Moon", "face_up": False}],
+               "monsters": [{"card": "Blue-Eyes White Dragon", "zone": 4}], "deck_filler": 10}, {"deck_filler": 10})
+    _until_offered(d, "Activate Left Arm Offering")
+    _until_offered(d, "Activate Embodiment of Apophis")
+    _until_offered(d, "Main Phase 1: choose an action")  # let Apophis resolve first
+    d.play(["Activate Book of Moon"])
+    text = d.describe_decision()
+    assert "Blue-Eyes White Dragon" in text and "Embodiment of Apophis" not in text, text
+
+
+def test_coelasilat_link_material_restriction_stays_under_skill_drain():
+    # FAQ 22419
+    d = start({"hand": ["Dinowrestler Coelasilat", "Kuriboh"], "spells_traps": [{"card": "Skill Drain", "face_up": True}],
+               "extra_deck": ["Knightmare Phoenix"], "deck_filler": 10}, {"deck_filler": 10})
+    _until_offered(d, "Special Summon Dinowrestler Coelasilat")
+    _until_offered(d, "Normal Summon Kuriboh")
+    _until_offered(d, "Main Phase 1: choose an action")
+    assert "Knightmare Phoenix" not in d.describe_decision()

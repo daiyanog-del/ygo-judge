@@ -1,0 +1,15 @@
+diff --git a/card.cpp b/card.cpp
+index 78dd0aa..d3b187c 100644
+--- a/card.cpp
++++ b/card.cpp
+@@ -3938,6 +3938,10 @@ int32_t card::is_capable_turn_set(uint8_t playerid) {
+ 		return FALSE;
+ 	if(pduel->game_field->is_player_affected_by_effect(playerid, EFFECT_CANNOT_TURN_SET))
+ 		return FALSE;
++	// FAQ 17852: a Trap Monster turned face-down is Set in the Spell & Trap Zone, so it cannot be while its controller cannot Set Spells/Traps
++	if((get_type() & TYPE_TRAP) && (get_type() & TYPE_MONSTER) && current.location == LOCATION_MZONE
++		&& !pduel->game_field->is_player_can_sset(current.controler, this))
++		return FALSE;
+ 	return TRUE;
+ }
+ int32_t card::is_capable_change_control() {

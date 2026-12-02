@@ -1,0 +1,137 @@
+diff --git a/official/c16387555.lua b/official/c16387555.lua
+index e71a08a6..76401aa3 100644
+--- a/official/c16387555.lua
++++ b/official/c16387555.lua
+@@ -69,6 +69,7 @@ function s.exctg(e,tp,eg,ep,ev,re,r,rp,chk)
+ 	Duel.SetOperationInfo(0,CATEGORY_REMOVE,nil,1,1-tp,LOCATION_DECK)
+ end
+ function s.excop(e,tp,eg,ep,ev,re,r,rp)
++	if not Duel.IsPlayerCanRemove(tp) then return end --FAQ 23580 [card]: when it cannot banish (Artifact Lancea), nothing is done, not even excavating
+ 	if Duel.GetFieldGroupCount(tp,0,LOCATION_DECK)==0 then return end
+ 	Duel.DisableShuffleCheck()
+ 	Duel.ConfirmDecktop(1-tp,2)
+diff --git a/official/c24793135.lua b/official/c24793135.lua
+index b89f0cdf..1a10faf1 100644
+--- a/official/c24793135.lua
++++ b/official/c24793135.lua
+@@ -50,6 +50,7 @@ function s.excfilter(c)
+ 	return c:IsRace(RACE_MACHINE) and c:IsDefense(c:GetAttack()) and c:IsAbleToHand()
+ end
+ function s.excop(e,tp,eg,ep,ev,re,r,rp)
++	if not Duel.IsPlayerCanRemove(tp) then return end --FAQ 23580 [card]: when it cannot banish (Artifact Lancea), nothing is done, not even excavating
+ 	if not e:GetHandler():IsRelateToEffect(e) then return end
+ 	if Duel.GetFieldGroupCount(tp,LOCATION_DECK,0)<3 then return end
+ 	Duel.ConfirmDecktop(tp,3)
+diff --git a/official/c28126717.lua b/official/c28126717.lua
+index 060d7125..dabe54c4 100644
+--- a/official/c28126717.lua
++++ b/official/c28126717.lua
+@@ -45,6 +45,7 @@ function s.rmtg(e,tp,eg,ep,ev,re,r,rp,chk)
+ 	Duel.SetOperationInfo(0,CATEGORY_REMOVE,nil,1,tp,LOCATION_DECK)
+ end
+ function s.rmop(e,tp,eg,ep,ev,re,r,rp)
++	if not Duel.IsPlayerCanRemove(tp) then return end --FAQ 23580 [card]: when it cannot banish (Artifact Lancea), nothing is done, not even excavating
+ 	Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_CONFIRM)
+ 	local g1=Duel.SelectMatchingCard(tp,s.filter,tp,LOCATION_HAND,0,1,1,nil,tp)
+ 	if #g1>0 then
+diff --git a/official/c42364257.lua b/official/c42364257.lua
+index 86ace7a8..5fdd501f 100644
+--- a/official/c42364257.lua
++++ b/official/c42364257.lua
+@@ -17,7 +17,7 @@ function s.condition(e,tp,eg,ep,ev,re,r,rp)
+ 	return rp~=tp and re:IsHasType(EFFECT_TYPE_ACTIVATE) and re:GetHandler():IsCode(12580477) and Duel.IsChainDisablable(ev)
+ end
+ function s.target(e,tp,eg,ep,ev,re,r,rp,chk)
+-	if chk==0 then return true end
++	if chk==0 then return Duel.GetFieldGroupCount(tp,0,LOCATION_MZONE)>0 end --FAQ 15304 [card]: it destroys the opponent's monsters, so it needs one
+ 	Duel.SetOperationInfo(0,CATEGORY_DISABLE,eg,1,0,0)
+ 	local g=Duel.GetFieldGroup(tp,0,LOCATION_MZONE)
+ 	Duel.SetOperationInfo(0,CATEGORY_DESTROY,g,#g,0,0)
+diff --git a/official/c43940008.lua b/official/c43940008.lua
+index 72d8ac81..7326b717 100644
+--- a/official/c43940008.lua
++++ b/official/c43940008.lua
+@@ -32,6 +32,7 @@ function s.rvfilter(c,tp)
+ 	return c:IsMonster() and c:GetTextAttack()>=0 and c:IsAbleToRemove(tp,POS_FACEDOWN) and not c:IsPublic()
+ end
+ function s.rvop(e,tp,eg,ep,ev,re,r,rp)
++	if not Duel.IsPlayerCanRemove(tp) then return end --FAQ 23580 [card]: when it cannot banish (Artifact Lancea), nothing is done, not even excavating
+ 	local c=e:GetHandler()
+ 	local players={Duel.GetTurnPlayer(),1-Duel.GetTurnPlayer()}
+ 	--Each player can choose to reveal
+diff --git a/official/c48130397.lua b/official/c48130397.lua
+index 63079942..c9251399 100644
+--- a/official/c48130397.lua
++++ b/official/c48130397.lua
+@@ -16,7 +16,7 @@ function s.fextra(e,tp,mg)
+ 	return Duel.GetMatchingGroup(Fusion.IsMonsterFilter(Card.IsFaceup),tp,0,LOCATION_ONFIELD,nil)
+ end
+ function s.extratg(e,tp,eg,ep,ev,re,r,rp,chk)
+-	if e:IsHasType(EFFECT_TYPE_ACTIVATE) then
++	if e:IsHasType(EFFECT_TYPE_ACTIVATE) and e:GetHandler():IsOriginalCode(id) then --FAQ 23947 [card]: not when Fusion Duplication applies only its effect
+ 		Duel.SetChainLimit(aux.FALSE)
+ 	end
+ end
+\ No newline at end of file
+diff --git a/official/c66226132.lua b/official/c66226132.lua
+index 9bbd4d0f..51df9455 100644
+--- a/official/c66226132.lua
++++ b/official/c66226132.lua
+@@ -8,6 +8,7 @@ function s.initial_effect(c)
+ 	--Add effect to monsters it points to
+ 	local e1=Effect.CreateEffect(c)
+ 	e1:SetDescription(aux.Stringid(id,0))
++	e1:SetCategory(CATEGORY_DRAW) --FAQ 22542 [card]: an effect that draws (Ash Blossom can respond)
+ 	e1:SetType(EFFECT_TYPE_IGNITION)
+ 	e1:SetProperty(EFFECT_FLAG_CARD_TARGET)
+ 	e1:SetRange(LOCATION_MZONE)
+diff --git a/official/c75366958.lua b/official/c75366958.lua
+index f870ac09..8a3c1922 100644
+--- a/official/c75366958.lua
++++ b/official/c75366958.lua
+@@ -26,7 +26,7 @@ function s.spop(e,tp,eg,ep,ev,re,r,rp,c)
+ 	e1:SetCode(EFFECT_CANNOT_BE_LINK_MATERIAL)
+ 	e1:SetProperty(EFFECT_FLAG_CANNOT_DISABLE+EFFECT_FLAG_UNCOPYABLE)
+ 	e1:SetValue(s.synlimit)
+-	e1:SetReset(RESET_EVENT|RESETS_STANDARD_DISABLE&~RESET_TOFIELD)
++	e1:SetReset(RESET_EVENT|RESETS_STANDARD&~RESET_TOFIELD) --FAQ 22419 [card]: the restriction stays under Skill Drain
+ 	c:RegisterEffect(e1)
+ end
+ function s.synlimit(e,c)
+diff --git a/official/c76647978.lua b/official/c76647978.lua
+index c7f0a85b..6f01e400 100644
+--- a/official/c76647978.lua
++++ b/official/c76647978.lua
+@@ -10,7 +10,7 @@ function s.initial_effect(c)
+ 						return tg(e,tp,eg,ep,ev,re,r,rp,chk)
+ 					end
+ 					tg(e,tp,eg,ep,ev,re,r,rp,chk)
+-					if e:IsHasType(EFFECT_TYPE_ACTIVATE) then
++					if e:IsHasType(EFFECT_TYPE_ACTIVATE) and e:GetHandler():IsOriginalCode(id) then --FAQ 23947 [card]: not when Fusion Duplication applies only its effect
+ 						Duel.SetChainLimit(aux.FALSE)
+ 					end
+ 				end)
+diff --git a/official/c89558743.lua b/official/c89558743.lua
+index ea575251..34fa5d70 100644
+--- a/official/c89558743.lua
++++ b/official/c89558743.lua
+@@ -39,6 +39,7 @@ function s.thtg(e,tp,eg,ep,ev,re,r,rp,chk)
+ 	Duel.SetOperationInfo(0,CATEGORY_TOHAND,nil,1,tp,LOCATION_DECK)
+ end
+ function s.thop(e,tp,eg,ep,ev,re,r,rp)
++	if not Duel.IsPlayerCanRemove(tp) then return end --FAQ 23580 [card]: when it cannot banish (Artifact Lancea), nothing is done, not even excavating
+ 	Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_CONFIRM)
+ 	local rc=Duel.SelectMatchingCard(tp,s.revfilter,tp,LOCATION_HAND,0,1,1,nil,tp):GetFirst()
+ 	if not rc then return end
+diff --git a/official/c94392192.lua b/official/c94392192.lua
+index f288315b..19ce4867 100644
+--- a/official/c94392192.lua
++++ b/official/c94392192.lua
+@@ -65,6 +65,7 @@ function s.rmtg(e,tp,eg,ep,ev,re,r,rp,chk)
+ 	Duel.SetOperationInfo(0,CATEGORY_REMOVE,nil,1,1-tp,LOCATION_DECK)
+ end
+ function s.rmop(e,tp,eg,ep,ev,re,r,rp)
++	if not Duel.IsPlayerCanRemove(tp) then return end --FAQ 23580 [card]: when it cannot banish (Artifact Lancea), nothing is done, not even excavating
+ 	local ct=math.min(5,Duel.GetFieldGroupCount(tp,0,LOCATION_DECK))
+ 	if ct==0 then return end
+ 	local ac=Duel.AnnounceNumberRange(tp,1,ct)
