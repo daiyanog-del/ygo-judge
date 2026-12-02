@@ -3575,3 +3575,77 @@ def test_solemn_warning_can_respond_to_sarama_targeting_a_monster():
 
 def test_solemn_warning_cannot_respond_to_sarama_targeting_a_trap():
     assert not _sarama_vs_solemn_warning("Unchained Syncretism")
+
+
+# ---------------------------------------------------------------- "damage is halved" effects do not stack (FAQ 23511)
+def _prosperity_then(p1_extra, p2_monsters, steps):
+    d = start({"hand": ["Pot of Prosperity"] + p1_extra.get("hand", []), "monsters": p1_extra.get("monsters", []),
+               "extra_deck": ["Number 39: Utopia"] * 3, "deck_filler": 10},
+              {"monsters": p2_monsters, "deck_filler": 10})
+    out = ""
+    for s in ["End the turn", "End the turn", "Activate Pot of Prosperity"]:
+        out += pick(d, s)
+    for _ in range(6):  # zone, how many to banish, which to add, then order the rest
+        text = d.describe_decision()
+        if "order these cards" in text:
+            out += d.play([[0, 1]])
+            break
+        out += d.play([0])
+    for s in steps:
+        out += pick(d, s)
+    return out
+
+
+ANKI = {"card": "Masked HERO Anki", "zone": 1, "summoned": "fusion", "properly_summoned": True}
+
+
+def test_anki_direct_attack_under_pot_of_prosperity_is_halved_only_once():
+    out = _prosperity_then({"monsters": [ANKI]}, [{"card": "Luster Dragon", "zone": 1}],
+                           ["Enter the Battle Phase", "Attack with Masked HERO Anki", "Yes"])
+    assert damage(out)["P2"] == 1400
+
+
+def test_anki_direct_attack_under_pot_of_prosperity_without_opponent_monsters():
+    out = _prosperity_then({"monsters": [ANKI]}, [], ["Enter the Battle Phase", "Attack with Masked HERO Anki"])
+    assert damage(out)["P2"] == 1400
+
+
+def test_pot_of_prosperity_still_halves_effect_damage():
+    out = _prosperity_then({"hand": ["Ookazi"]}, [], ["Activate Ookazi", "P1 Spell & Trap Zone 1"])
+    assert re.search(r"P2 takes 400 damage", out), out[-600:]
+
+
+# ---------------------------------------------------------------- Brutal Beast Battle does not draw when Macro Cosmos banishes (FAQ 23076)
+def _brutal_beast_battle(p2_spells):
+    d = start({"monsters": [{"card": "Junk Warrior", "zone": 1, "summoned": "synchro"}, {"card": "Junk Destroyer", "zone": 2, "summoned": "synchro"}],
+               "spells_traps": [{"card": "Brutal Beast Battle", "face_up": False}], "deck_filler": 10},
+              {"spells_traps": p2_spells, "deck_filler": 10})
+    return pick(d, "Activate Brutal Beast Battle") + pick(d, "Junk Warrior")
+
+
+def test_brutal_beast_battle_does_not_draw_when_the_monster_is_banished_instead():
+    out = _brutal_beast_battle([{"card": "Macro Cosmos", "face_up": True}])
+    assert "Junk Warrior: P1 Monster Zone 1 → P1 banished" in out and "P1 draws" not in out
+
+
+def test_brutal_beast_battle_draws_when_the_monster_goes_to_the_gy():
+    assert "P1 draws" in _brutal_beast_battle([])
+
+
+# ---------------------------------------------------------------- a Level changed by its own Pendulum Effect stays when its monster effects are negated (FAQ 22932)
+def _vice_requiem_decreased(p2_spells):
+    d = start({"monsters": [{"card": "Gaia The Fierce Knight", "zone": 1}], "pendulum_zones": ["D/D/D Vice King Requiem"],
+               "spells_traps": [{"card": "Dark Contract with the Gate", "face_up": True}], "extra_deck": ["Number 11: Big Eye"], "deck_filler": 10},
+              {"spells_traps": p2_spells, "deck_filler": 10})
+    for s in ["Activate D/D/D Vice King Requiem", "Dark Contract with the Gate", "P1 Monster Zone 2", "Face-up attack", "Yes",
+              "Decrease Level by the number of cards destroyed"]:
+        pick(d, s)
+    return d.describe_decision()
+
+
+def test_vice_requiem_keeps_its_decreased_level_under_skill_drain():
+    assert "Number 11: Big Eye" in _vice_requiem_decreased([{"card": "Skill Drain", "face_up": True}])
+
+
+def test_vice_requiem_still_forbids_non_ddd_special_summons_without_skill_drain():
+    assert "Number 11: Big Eye" not in _vice_requiem_decreased([])

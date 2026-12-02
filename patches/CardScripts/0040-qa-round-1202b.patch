@@ -1,0 +1,235 @@
+diff --git a/official/c20349913.lua b/official/c20349913.lua
+index c7e5d5d6..93e7cfff 100644
+--- a/official/c20349913.lua
++++ b/official/c20349913.lua
+@@ -47,5 +47,5 @@ function s.activate(e,tp,eg,ep,ev,re,r,rp)
+ 	end
+ end
+ function s.val(e,re,val,r,rp,rc)
+-	return math.floor(val/2)
++	return HALF_DAMAGE --FAQ 23511 [general:faq]: halving effects do not stack; the core halves once
+ end
+\ No newline at end of file
+diff --git a/official/c24220368.lua b/official/c24220368.lua
+index c2e9c33d..fb26ca75 100644
+--- a/official/c24220368.lua
++++ b/official/c24220368.lua
+@@ -82,7 +82,7 @@ function s.effop(e,tp,eg,ep,ev,re,r,rp)
+ 		e1:SetCode(EFFECT_CHANGE_DAMAGE)
+ 		e1:SetTargetRange(0,1)
+ 		e1:SetCondition(function() return Duel.IsMainPhase() end)
+-		e1:SetValue(function(e,re,val,r,rp,rc) return (r&REASON_EFFECT>0) and val//2 or val end)
++		e1:SetValue(function(e,re,val,r,rp,rc) return (r&REASON_EFFECT>0) and HALF_DAMAGE or val end) --FAQ 23511 [general:faq]: halving effects do not stack; the core halves once
+ 		e1:SetReset(RESET_PHASE|PHASE_END)
+ 		Duel.RegisterEffect(e1,tp)
+ 	end
+diff --git a/official/c24731391.lua b/official/c24731391.lua
+index c9272533..8e0fbc14 100644
+--- a/official/c24731391.lua
++++ b/official/c24731391.lua
+@@ -52,7 +52,7 @@ function s.initial_effect(c)
+ end
+ s.listed_names={34767865}
+ function s.val(e,re,dam,r,rp,rc)
+-	return math.floor(dam/2)
++	return HALF_DAMAGE --FAQ 23511 [general:faq]: halving effects do not stack; the core halves once
+ end
+ function s.atcon(e)
+ 	return Duel.IsExistingMatchingCard(Card.IsLinkMonster,e:GetHandlerPlayer(),LOCATION_MZONE,0,1,nil)
+diff --git a/official/c25857977.lua b/official/c25857977.lua
+index 4060a7da..9cc56967 100644
+--- a/official/c25857977.lua
++++ b/official/c25857977.lua
+@@ -61,7 +61,7 @@ function s.spop(e,tp,eg,ep,ev,re,r,rp)
+ 	local g=Duel.GetTargetCards(e)
+ 	if #g==0 then return end
+ 	local ct=Duel.Destroy(g,REASON_EFFECT)
+-	if Duel.SpecialSummon(c,0,tp,tp,false,false,POS_FACEUP)>=0 and Duel.SelectYesNo(tp,aux.Stringid(id,1)) then
++	if Duel.SpecialSummon(c,0,tp,tp,false,false,POS_FACEUP)>0 and Duel.SelectYesNo(tp,aux.Stringid(id,1)) then
+ 		if c:GetLevel()==1 then
+ 			Duel.SelectOption(tp,aux.Stringid(id,2))
+ 		else
+@@ -70,9 +70,10 @@ function s.spop(e,tp,eg,ep,ev,re,r,rp)
+ 		if sel==1 then ct=-ct end
+ 		local e1=Effect.CreateEffect(c)
+ 		e1:SetType(EFFECT_TYPE_SINGLE)
++		e1:SetProperty(EFFECT_FLAG_CANNOT_DISABLE)
+ 		e1:SetCode(EFFECT_UPDATE_LEVEL)
+ 		e1:SetValue(ct)
+-		e1:SetReset(RESET_EVENT|RESETS_STANDARD_DISABLE)
++		e1:SetReset(RESET_EVENT|RESETS_STANDARD) --FAQ 22932 [card]: changed by its Pendulum Effect (a Spell effect), so negating its monster effects keeps the Level (no RESET_DISABLE, cannot be disabled)
+ 		c:RegisterEffect(e1)
+ 	end
+ end
+diff --git a/official/c33499794.lua b/official/c33499794.lua
+index f8475464..0a57578d 100644
+--- a/official/c33499794.lua
++++ b/official/c33499794.lua
+@@ -82,7 +82,7 @@ function s.operation(e,tp,eg,ep,ev,re,r,rp)
+ 		e1:SetProperty(EFFECT_FLAG_PLAYER_TARGET+EFFECT_FLAG_CLIENT_HINT)
+ 		e1:SetCode(EFFECT_CHANGE_DAMAGE)
+ 		e1:SetTargetRange(1,0)
+-		e1:SetValue(function(e,re,val,r,rp,rc) return math.floor(val/2) end)
++		e1:SetValue(function(e,re,val,r,rp,rc) return HALF_DAMAGE end) --FAQ 23511 [general:faq]: halving effects do not stack; the core halves once
+ 		e1:SetReset(RESET_PHASE|PHASE_END)
+ 		Duel.RegisterEffect(e1,tp)
+ 	elseif op==3 then
+diff --git a/official/c35268887.lua b/official/c35268887.lua
+index 6ab80c36..a3fd2d27 100644
+--- a/official/c35268887.lua
++++ b/official/c35268887.lua
+@@ -50,7 +50,7 @@ function s.activate(e,tp,eg,ep,ev,re,r,rp)
+ end
+ function s.val(e,re,dam,r,rp,rc)
+ 	if r&REASON_EFFECT~=0 then
+-		return dam/2
++		return HALF_DAMAGE --FAQ 23511 [general:faq]: halving effects do not stack; the core halves once
+ 	else return dam end
+ end
+ function s.tokentg(e,tp,eg,ep,ev,re,r,rp,chk)
+diff --git a/official/c36809777.lua b/official/c36809777.lua
+index 20161ed9..8801e9fb 100644
+--- a/official/c36809777.lua
++++ b/official/c36809777.lua
+@@ -59,7 +59,7 @@ function s.tgop(e,tp,eg,ep,ev,re,r,rp)
+ 		end
+ 		if #g>0 then
+ 			local tg=aux.SelectUnselectGroup(g,e,p,1,99,s.cancelcon,1,p,HINTMSG_TOGRAVE,s.cancelcon)
+-			if Duel.SendtoGrave(tg,REASON_EFFECT,PLAYER_NONE,p)>0 then
++			if Duel.SendtoGrave(tg,REASON_EFFECT,PLAYER_NONE,p)>0 and Duel.GetOperatedGroup():IsExists(Card.IsLocation,1,nil,LOCATION_GRAVE) then --FAQ 23076 [card]: banished instead (Macro Cosmos) is not sent, so no draw
+ 				draw[p]=true
+ 			end
+ 		end
+diff --git a/official/c47149093.lua b/official/c47149093.lua
+index b8a4c5cb..afbbbafc 100644
+--- a/official/c47149093.lua
++++ b/official/c47149093.lua
+@@ -77,5 +77,5 @@ function s.spop(e,tp,eg,ep,ev,re,r,rp)
+ 	end
+ end
+ function s.damval(e,re,val,r,rp,rc)
+-	return math.floor(val/2)
++	return HALF_DAMAGE --FAQ 23511 [general:faq]: halving effects do not stack; the core halves once
+ end
+\ No newline at end of file
+diff --git a/official/c51831560.lua b/official/c51831560.lua
+index dbd50e1f..9f493122 100644
+--- a/official/c51831560.lua
++++ b/official/c51831560.lua
+@@ -64,7 +64,7 @@ function s.thop(e,tp,eg,ep,ev,re,r,rp)
+ 	e1:SetCode(EFFECT_CHANGE_DAMAGE)
+ 	e1:SetTargetRange(0,1)
+ 	e1:SetCondition(function() return Duel.IsMainPhase() end)
+-	e1:SetValue(function(e,re,val,r,rp,rc) return (r&REASON_EFFECT>0) and val//2 or val end)
++	e1:SetValue(function(e,re,val,r,rp,rc) return (r&REASON_EFFECT>0) and HALF_DAMAGE or val end) --FAQ 23511 [general:faq]: halving effects do not stack; the core halves once
+ 	e1:SetReset(RESET_PHASE|PHASE_END)
+ 	Duel.RegisterEffect(e1,tp)
+ end
+diff --git a/official/c63630268.lua b/official/c63630268.lua
+index 1c74b391..2d414bf6 100644
+--- a/official/c63630268.lua
++++ b/official/c63630268.lua
+@@ -38,5 +38,5 @@ function s.operation(e,tp,eg,ep,ev,re,r,rp)
+ 	end
+ end
+ function s.val(e,re,val,r,rp,rc)
+-	return math.floor(val/2)
++	return HALF_DAMAGE --FAQ 23511 [general:faq]: halving effects do not stack; the core halves once
+ end
+\ No newline at end of file
+diff --git a/official/c69073023.lua b/official/c69073023.lua
+index d9b84351..f7cfb541 100644
+--- a/official/c69073023.lua
++++ b/official/c69073023.lua
+@@ -77,5 +77,5 @@ function s.spop(e,tp,eg,ep,ev,re,r,rp)
+ 	aux.RegisterClientHint(e:GetHandler(),nil,tp,1,0,aux.Stringid(id,1),nil)
+ end
+ function s.damval(e,re,val,r,rp,rc)
+-	return math.floor(val/2)
++	return HALF_DAMAGE --FAQ 23511 [general:faq]: halving effects do not stack; the core halves once
+ end
+\ No newline at end of file
+diff --git a/official/c83589191.lua b/official/c83589191.lua
+index 027599ef..16110297 100644
+--- a/official/c83589191.lua
++++ b/official/c83589191.lua
+@@ -60,7 +60,7 @@ function s.atkop(e,tp,eg,ep,ev,re,r,rp)
+ 	e2:SetProperty(EFFECT_FLAG_PLAYER_TARGET+EFFECT_FLAG_CLIENT_HINT)
+ 	e2:SetCode(EFFECT_CHANGE_DAMAGE)
+ 	e2:SetTargetRange(0,1)
+-	e2:SetValue(function(e,re,val,r,rp,rc) return val//2 end)
++	e2:SetValue(function(e,re,val,r,rp,rc) return HALF_DAMAGE end) --FAQ 23511 [general:faq]: halving effects do not stack; the core halves once
+ 	e2:SetReset(RESET_PHASE|PHASE_END)
+ 	Duel.RegisterEffect(e2,tp)
+ end
+\ No newline at end of file
+diff --git a/official/c84211599.lua b/official/c84211599.lua
+index 3b7b27cb..06ccb2cd 100644
+--- a/official/c84211599.lua
++++ b/official/c84211599.lua
+@@ -89,5 +89,5 @@ function s.operation(e,tp,eg,ep,ev,re,r,rp)
+ 	aux.RegisterClientHint(e:GetHandler(),nil,tp,1,0,aux.Stringid(id,1),nil)
+ end
+ function s.damval(e,re,val,r,rp,rc)
+-	return math.floor(val/2)
++	return HALF_DAMAGE --FAQ 23511 [general:faq]: halving effects do not stack; the core halves once
+ end
+\ No newline at end of file
+diff --git a/official/c89448140.lua b/official/c89448140.lua
+index b3c93c6d..871d9895 100644
+--- a/official/c89448140.lua
++++ b/official/c89448140.lua
+@@ -32,7 +32,7 @@ function s.condition(e)
+ 	return Duel.IsExistingMatchingCard(aux.FaceupFilter(Card.IsRace,RACE_SPELLCASTER),e:GetHandlerPlayer(),LOCATION_MZONE,0,1,nil)
+ end
+ function s.val(e,re,dam,r,rp,rc)
+-	return math.floor(dam/2)
++	return HALF_DAMAGE --FAQ 23511 [general:faq]: halving effects do not stack; the core halves once
+ end
+ function s.spcon(e,tp,eg,ep,ev,re,r,rp)
+ 	return e:GetHandler():IsPreviousLocation(LOCATION_ONFIELD)
+diff --git a/official/c95448692.lua b/official/c95448692.lua
+index 56cd48cc..b56d36b1 100644
+--- a/official/c95448692.lua
++++ b/official/c95448692.lua
+@@ -51,11 +51,11 @@ function s.activate2(e,tp,eg,ep,ev,re,r,rp)
+ end
+ function s.val1(e,re,dam,r,rp,rc)
+ 	if r&(REASON_BATTLE|REASON_EFFECT)~=0 then
+-		return dam/2
++		return HALF_DAMAGE --FAQ 23511 [general:faq]: halving effects do not stack; the core halves once
+ 	else return dam end
+ end
+ function s.val2(e,re,dam,r,rp,rc)
+ 	if (r&REASON_EFFECT)~=0 then
+-		return dam/2
++		return HALF_DAMAGE --FAQ 23511 [general:faq]: halving effects do not stack; the core halves once
+ 	else return dam end
+ end
+\ No newline at end of file
+diff --git a/official/c98020526.lua b/official/c98020526.lua
+index 76eada87..2cf4b6e9 100644
+--- a/official/c98020526.lua
++++ b/official/c98020526.lua
+@@ -77,7 +77,7 @@ function s.operation(e,tp,eg,ep,ev,re,r,rp)
+ 		e1:SetProperty(EFFECT_FLAG_PLAYER_TARGET+EFFECT_FLAG_CLIENT_HINT)
+ 		e1:SetCode(EFFECT_CHANGE_DAMAGE)
+ 		e1:SetTargetRange(1,0)
+-		e1:SetValue(function(e,re,ev) return math.floor(ev/2) end)
++		e1:SetValue(function(e,re,ev) return HALF_DAMAGE end) --FAQ 23511 [general:faq]: halving effects do not stack; the core halves once
+ 		e1:SetReset(RESET_PHASE|PHASE_END)
+ 		Duel.RegisterEffect(e1,tp)
+ 	end
+diff --git a/official/c99795159.lua b/official/c99795159.lua
+index bc8c4c3f..8884e14a 100644
+--- a/official/c99795159.lua
++++ b/official/c99795159.lua
+@@ -43,7 +43,7 @@ function s.dirtg(e,c)
+ end
+ function s.val(e,re,dam,r,rp,rc)
+ 	if r&REASON_EFFECT~=0 then
+-		return math.floor(dam/2)
++		return HALF_DAMAGE --FAQ 23511 [general:faq]: halving effects do not stack; the core halves once
+ 	else
+ 		return dam
+ 	end
