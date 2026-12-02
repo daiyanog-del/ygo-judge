@@ -3559,3 +3559,19 @@ def test_great_gallant_bandit_cannot_use_its_own_way_with_enemy_controller():
     # FAQ 24399
     assert not _bandit_with_enemy_controller(own=False)
     assert _bandit_with_enemy_controller(own=True)
+
+
+# ---------------------------------------------------------------- Sarama targeting a monster is an effect that Special Summons (FAQ 22953)
+def _sarama_vs_solemn_warning(gy_card):
+    d = start({"monsters": [{"card": "Unchained Twins - Sarama", "zone": 1}], "graveyard": [gy_card], "deck_filler": 10},
+              {"spells_traps": [{"card": "Solemn Warning", "face_up": False}], "deck_filler": 10})
+    d.play(["Activate Unchained Twins - Sarama"])
+    return "Activate Solemn Warning" in d.describe_decision()
+
+
+def test_solemn_warning_can_respond_to_sarama_targeting_a_monster():
+    assert _sarama_vs_solemn_warning("Unchained Ogre Shma")
+
+
+def test_solemn_warning_cannot_respond_to_sarama_targeting_a_trap():
+    assert not _sarama_vs_solemn_warning("Unchained Syncretism")

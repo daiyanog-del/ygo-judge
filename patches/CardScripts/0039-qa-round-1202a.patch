@@ -1,0 +1,80 @@
+diff --git a/official/c1906812.lua b/official/c1906812.lua
+index 0e3d7950..a0bb320d 100644
+--- a/official/c1906812.lua
++++ b/official/c1906812.lua
+@@ -53,7 +53,7 @@ function s.regop(e,tp,eg,ep,ev,re,r,rp)
+ 	--Add to your hand, or Special Summon, 1 "Springans" monster or 1 "Fallen of Albaz" from your Deck
+ 	local e1=Effect.CreateEffect(c)
+ 	e1:SetDescription(aux.Stringid(id,2))
+-	e1:SetCategory(CATEGORY_TOHAND+CATEGORY_SEARCH)
++	e1:SetCategory(CATEGORY_TOHAND+CATEGORY_SEARCH+CATEGORY_SPECIAL_SUMMON) --FAQ 22953 [general:analogy]: add or Special Summon includes a Special Summon
+ 	e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_O)
+ 	e1:SetCode(EVENT_PHASE+PHASE_END)
+ 	e1:SetRange(LOCATION_GRAVE)
+diff --git a/official/c31588572.lua b/official/c31588572.lua
+index e316e4eb..1ece6178 100644
+--- a/official/c31588572.lua
++++ b/official/c31588572.lua
+@@ -45,8 +45,10 @@ function s.settg(e,tp,eg,ep,ev,re,r,rp,chk,chkc)
+ 	local g=Duel.SelectTarget(tp,s.setfilter,tp,LOCATION_GRAVE,0,1,1,nil,e,tp)
+ 	local tc=g:GetFirst()
+ 	if tc:IsMonster() then
++		e:SetCategory(CATEGORY_DESTROY+CATEGORY_SPECIAL_SUMMON) --FAQ 22953 [card]: targeting a monster, it is an effect that Special Summons (Solemn Warning can respond)
+ 		Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,g,1,tp,LOCATION_GRAVE)
+ 	elseif tc:IsSpellTrap() then
++		e:SetCategory(CATEGORY_DESTROY+CATEGORY_SET)
+ 		Duel.SetOperationInfo(0,CATEGORY_LEAVE_GRAVE,g,1,tp,LOCATION_GRAVE)
+ 	end
+ 	Duel.SetOperationInfo(0,CATEGORY_DESTROY,nil,1,0,0)
+diff --git a/official/c55484152.lua b/official/c55484152.lua
+index 5bd54273..b0fdd641 100644
+--- a/official/c55484152.lua
++++ b/official/c55484152.lua
+@@ -10,7 +10,7 @@ function s.initial_effect(c)
+ 	c:RegisterEffect(e0)
+ 	--Special Summon 1 monster that was destroyed in a battle involving your FIRE Dragon monster
+ 	local e1=Effect.CreateEffect(c)
+-	e1:SetCategory(aux.Stringid(id,0))
++	e1:SetDescription(aux.Stringid(id,0))
+ 	e1:SetCategory(CATEGORY_SPECIAL_SUMMON)
+ 	e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_O)
+ 	e1:SetProperty(EFFECT_FLAG_CARD_TARGET)
+diff --git a/official/c65342096.lua b/official/c65342096.lua
+index 227b7919..c9a2f514 100644
+--- a/official/c65342096.lua
++++ b/official/c65342096.lua
+@@ -29,7 +29,7 @@ function s.initial_effect(c)
+ 	--Special Summon
+ 	local e4=Effect.CreateEffect(c)
+ 	e4:SetDescription(aux.Stringid(id,0))
+-	e4:SetCategory(CATEGORY_HANDES)
++	e4:SetCategory(CATEGORY_SPECIAL_SUMMON) --FAQ 22953 [general:analogy]: the effect Special Summons (was CATEGORY_HANDES)
+ 	e4:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_O)
+ 	e4:SetCode(EVENT_BATTLE_DESTROYED)
+ 	e4:SetRange(LOCATION_SZONE)
+diff --git a/official/c74577599.lua b/official/c74577599.lua
+index 693675f2..a2219274 100644
+--- a/official/c74577599.lua
++++ b/official/c74577599.lua
+@@ -5,7 +5,7 @@ local s,id=GetID()
+ function s.initial_effect(c)
+ 	--Special Summon this card as a Normal Monster
+ 	local e1=Effect.CreateEffect(c)
+-	e1:SetCategory(aux.Stringid(id,0))
++	e1:SetDescription(aux.Stringid(id,0))
+ 	e1:SetCategory(CATEGORY_SPECIAL_SUMMON)
+ 	e1:SetType(EFFECT_TYPE_ACTIVATE)
+ 	e1:SetCode(EVENT_FREE_CHAIN)
+diff --git a/official/c91946859.lua b/official/c91946859.lua
+index cd2e2545..0d8d6eff 100644
+--- a/official/c91946859.lua
++++ b/official/c91946859.lua
+@@ -21,7 +21,7 @@ function s.initial_effect(c)
+ 	local e3=Effect.CreateEffect(c)
+ 	e3:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_O)
+ 	e3:SetRange(LOCATION_SZONE)
+-	e3:SetCategory(CATEGORY_DAMAGE)
++	e3:SetCategory(CATEGORY_SPECIAL_SUMMON) --FAQ 22953 [general:analogy]: the effect Special Summons (was CATEGORY_DAMAGE)
+ 	e3:SetProperty(EFFECT_FLAG_DAMAGE_STEP)
+ 	e3:SetCode(EVENT_DAMAGE)
+ 	e3:SetCountLimit(1,id)
