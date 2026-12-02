@@ -3939,3 +3939,26 @@ def test_retaliating_c_applies_again_after_being_banished_temporarily():
     assert 'Retaliating "C": P1 Monster Zone 1 → P1 banished' in out, out[-2500:]
     assert 'Retaliating "C": P1 banished → P1 Monster Zone' in out, out[-2500:]
     assert "Pot of Greed: P1 Spell & Trap Zone 1 → P1 banished" in out, out[-1500:]
+
+
+def test_moon_dance_ritual_is_not_attached_to_a_monster_unaffected_by_traps():
+    # FAQ 13714
+    d = start({"monsters": [{"card": "Daigusto Emeral", "zone": 1, "materials": []}], "hand": ["Forbidden Lance"],
+               "spells_traps": [{"card": "Moon Dance Ritual", "face_up": False}], "deck_filler": 10}, {"deck_filler": 10})
+    out = ""
+    for s in ["Activate Moon Dance Ritual", "End the turn", "Activate Moon Dance Ritual", "Activate Forbidden Lance"]:
+        out += _until_offered(d, s)
+    out += _until_offered(d, "Main Phase 1: choose an action")
+    assert "Resolving Chain Link 1 (Moon Dance Ritual)" in out, out[-1500:]
+    assert "Moon Dance Ritual (P1 Spell & Trap Zone 1) becomes Xyz Material" not in out, out[-1500:]
+
+
+def test_moon_dance_ritual_is_still_attached_normally():
+    d = start({"monsters": [{"card": "Daigusto Emeral", "zone": 1, "materials": []}],
+               "spells_traps": [{"card": "Moon Dance Ritual", "face_up": False}], "deck_filler": 10}, {"deck_filler": 10})
+    out = ""
+    # エンドフェイズの効果は強制で自動的に発動する（応じる選択肢だけが出る）
+    for s in ["Activate Moon Dance Ritual", "End the turn"]:
+        out += _until_offered(d, s)
+    out += _until_offered(d, "Main Phase 1: choose an action")
+    assert "Moon Dance Ritual (P1 Spell & Trap Zone 1) becomes Xyz Material" in out, out[-1500:]

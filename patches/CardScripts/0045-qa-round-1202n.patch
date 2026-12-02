@@ -1,0 +1,15 @@
+diff --git a/official/c14005031.lua b/official/c14005031.lua
+index ae2cdb53..7cf5638e 100644
+--- a/official/c14005031.lua
++++ b/official/c14005031.lua
+@@ -60,7 +60,8 @@ end
+ function s.matop(e,tp,eg,ep,ev,re,r,rp)
+ 	local c=e:GetHandler()
+ 	local tc=c:GetFirstCardTarget()
+-	if tc then
++	--効果を受けないモンスターには重ねない（公式Q&A 13714: 儀式は場に残り、対象に取り続ける）
++	if tc and not tc:IsImmuneToEffect(e) then
+ 		Duel.Overlay(tc,c)
+ 	end
+ end
+\ No newline at end of file
