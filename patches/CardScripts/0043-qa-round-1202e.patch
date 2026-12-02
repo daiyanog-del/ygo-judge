@@ -1,0 +1,14 @@
+diff --git a/official/c64184058.lua b/official/c64184058.lua
+index 5b6c01b8..15c246ce 100644
+--- a/official/c64184058.lua
++++ b/official/c64184058.lua
+@@ -76,7 +76,8 @@ function s.damtg(e,tp,eg,ep,ev,re,r,rp,chk)
+ end
+ function s.damop(e,tp,eg,ep,ev,re,r,rp)
+ 	local c=e:GetHandler()
+-	if c:IsRelateToEffect(e) and Duel.SendtoHand(c,nil,REASON_EFFECT)~=0 then
++	if c:IsRelateToEffect(e) and Duel.SendtoHand(c,nil,REASON_EFFECT)~=0
++		and ev==Duel.GetCurrentChain()-1 then --FAQ 19779 [card]: the damage becomes 0 only when chained directly to that effect
+ 		local cid=Duel.GetChainInfo(ev,CHAININFO_CHAIN_ID)
+ 		local e1=Effect.CreateEffect(c)
+ 		e1:SetType(EFFECT_TYPE_FIELD)

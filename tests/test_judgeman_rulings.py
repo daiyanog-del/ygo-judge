@@ -3753,3 +3753,31 @@ def test_coelasilat_link_material_restriction_stays_under_skill_drain():
     _until_offered(d, "Normal Summon Kuriboh")
     _until_offered(d, "Main Phase 1: choose an action")
     assert "Knightmare Phoenix" not in d.describe_decision()
+
+
+# ---------------------------------------------------------------- Destiny HERO - Decider makes the damage 0 only when chained directly (FAQ 19779)
+def _decider_vs_black_pendant(pendant_first):
+    d = start({"hand": ["Harpie's Feather Duster"], "graveyard": ["Destiny HERO - Decider"], "deck_filler": 10},
+              {"spells_traps": [{"card": "Magic Formula", "face_up": False}, {"card": "Black Pendant", "face_up": False}], "deck_filler": 10})
+    out = _until_offered(d, "Activate Harpie's Feather Duster")
+    for _ in range(20):
+        text = d.describe_decision()
+        if "Main Phase 1: choose an action" in text and "Black Pendant" in out.split("Harpie's Feather Duster")[-1] and "The chain has resolved" in out.split("Black Pendant")[-1]:
+            break
+        first = "Black Pendant" if pendant_first else "Magic Formula"
+        labels = [o.label for o in d.decision.options]
+        pick_ = next((l for l in labels if first in l), None) if "Pass" not in labels else None
+        if pick_ is None:
+            pick_ = next((l for l in labels if l.startswith(("Pass", "No"))), 0)
+        out += d.play([pick_])
+    return out
+
+
+def test_decider_does_not_zero_black_pendant_when_not_chained_directly():
+    out = _decider_vs_black_pendant(pendant_first=True)
+    assert "Destiny HERO - Decider" in out and "P1 takes 500 damage" in out, out[-1500:]
+
+
+def test_decider_zeroes_black_pendant_when_chained_directly():
+    out = _decider_vs_black_pendant(pendant_first=False)
+    assert "Destiny HERO - Decider" in out and "P1 takes 500 damage" not in out, out[-1500:]
