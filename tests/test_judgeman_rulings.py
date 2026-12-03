@@ -4108,3 +4108,16 @@ def test_rebound_and_alluring_dance_depends_on_whether_the_target_goes_to_the_ha
     _until_offered(d, "Activate Harpie Lady - Alluring Dance")
     text = d.describe_decision()
     assert ("Activate Rebound" in text) is offered, text
+
+
+# ---------------------------------------------------------------- Spellbook of Judgment counts a Field Spell activated by Metaverse (FAQ 12712)
+def test_spellbook_of_judgment_counts_a_field_spell_activated_by_metaverse():
+    d = start({"hand": ["Spellbook of Judgment"], "spells_traps": [{"card": "Metaverse", "face_up": False}],
+               "deck": ["Chicken Game", "Spellbook of Power", "Spellbook of Fate", "Spellbook of Wisdom"], "deck_filler": 5},
+              {"deck_filler": 5})
+    out = _until_offered(d, "Activate Spellbook of Judgment")
+    out += _until_offered(d, "Main Phase 1: choose an action")  # 神判を解決してからメタバースを発動する（チェーンすると数えない）
+    for s in ["Activate Metaverse", "Activate it", "End the turn"]:
+        out += _until_offered(d, s)
+    out += _until_offered(d, "Select the card(s) to add to your hand")
+    assert "(Spellbook of Judgment's effect applies)" in out, out[-1500:]

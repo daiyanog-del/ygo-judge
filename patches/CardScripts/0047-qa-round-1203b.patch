@@ -1,0 +1,23 @@
+diff --git a/official/c46448938.lua b/official/c46448938.lua
+index 7a77a7e0..2be2dcfc 100644
+--- a/official/c46448938.lua
++++ b/official/c46448938.lua
+@@ -27,6 +27,10 @@ function s.activate(e,tp,eg,ep,ev,re,r,rp)
+ 	e1:SetOperation(s.regop1)
+ 	e1:SetReset(RESET_PHASE|PHASE_END)
+ 	Duel.RegisterEffect(e1,tp)
++	-- FAQ 12712: メタバースなどの効果で発動したフィールド魔法も数える（チェーンに乗らないので EVENT_CHAINING が起きない。ActivateFieldSpell が起こす 4179255 で数える）
++	local e1b=e1:Clone()
++	e1b:SetCode(4179255)
++	Duel.RegisterEffect(e1b,tp)
+ 	local e2=Effect.CreateEffect(c)
+ 	e2:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
+ 	e2:SetCode(EVENT_CHAIN_NEGATED)
+@@ -43,6 +47,7 @@ function s.activate(e,tp,eg,ep,ev,re,r,rp)
+ 	e3:SetReset(RESET_PHASE|PHASE_END)
+ 	Duel.RegisterEffect(e3,tp)
+ 	e1:SetLabelObject(e3)
++	e1b:SetLabelObject(e3)
+ 	e2:SetLabelObject(e3)
+ end
+ function s.regcon(e,tp,eg,ep,ev,re,r,rp)
