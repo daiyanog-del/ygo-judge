@@ -4121,3 +4121,110 @@ def test_spellbook_of_judgment_counts_a_field_spell_activated_by_metaverse():
         out += _until_offered(d, s)
     out += _until_offered(d, "Select the card(s) to add to your hand")
     assert "(Spellbook of Judgment's effect applies)" in out, out[-1500:]
+
+
+# ---------------------------------------------------------------- Moonflowerviewing skips the Draw Phase only when its effect resolves (FAQ 9465)
+@pytest.mark.parametrize("ash, skipped", [(True, False), (False, True)])
+def test_moonflowerviewing_skips_the_next_draw_phase_only_if_the_effect_is_applied(ash, skipped):
+    d = start({"monsters": [{"card": "Flower Cardian Moonflowerviewing", "zone": 2, "summoned": "synchro", "properly_summoned": True}],
+               "deck_filler": 10}, {"hand": ["Ash Blossom & Joyous Spring"] if ash else [], "deck_filler": 10})
+    out = _until_offered(d, "Activate Flower Cardian Moonflowerviewing")
+    if ash:
+        out += _until_offered(d, "Activate Ash Blossom")
+    for s in ["End the turn", "End the turn"]:
+        out += _until_offered(d, s)
+    out += _until_offered(d, "Main Phase 1: choose an action")
+    turn3 = out.split("Turn 3")[-1]
+    assert ("P1 enters the Draw Phase" not in turn3) is skipped, turn3[:800]
+
+
+# ---------------------------------------------------------------- Inferno Reckless Summon leaves the copies it cannot summon (FAQ 19957)
+def test_inferno_reckless_summon_does_not_send_the_copies_that_do_not_fit_to_the_gy():
+    d = start({"hand": ["Monster Reborn", "Inferno Reckless Summon"], "deck": ["Geargiauger"], "graveyard": ["Geargiauger"], "deck_filler": 10},
+              {"hand": ["Panther Warrior"], "monsters": [{"card": "Panther Warrior", "zone": 1}, {"card": "Sheep Token", "zone": 2},
+                                                          {"card": "Sheep Token", "zone": 3}, {"card": "Sheep Token", "zone": 4}],
+               "deck": ["Panther Warrior"], "graveyard": ["Panther Warrior"], "deck_filler": 10})
+    out = ""
+    for s in ["Activate Monster Reborn", "Geargiauger", "Activate Inferno Reckless Summon"]:
+        out += _until_offered(d, s)
+    out += _until_offered(d, "Main Phase 1: choose an action", limit=30)
+    assert "Panther Warrior is Special Summoned" in out, out[-2000:]
+    assert "Panther Warrior: P2 Deck → P2 GY" not in out and "Panther Warrior: P2 hand → P2 GY" not in out, out[-2000:]
+
+
+def _steps(d, steps):
+    """Play `steps` in order: "Pass*" passes until a Main/Battle Phase action, a number picks by index, text picks the option starting with it."""
+    out = ""
+    for s in steps:
+        if s == "Pass*":
+            while "choose an action" not in d.describe_decision():
+                labels = [o.label for o in d.decision.options]
+                out += d.play([next((l for l in labels if l.startswith(("Pass", "No"))), 0)])
+            continue
+        labels = [o.label for o in d.decision.options]
+        pick_ = s if isinstance(s, int) else next((l for l in labels if l.startswith(s)), None)
+        assert pick_ is not None, f"never offered: {s} / {d.describe_decision()}"
+        out += d.play([pick_])
+    return out
+
+
+# ---------------------------------------------------------------- Shooting Riser Dragon's lowered Level returns under Skill Drain (FAQ 21800)
+@pytest.mark.parametrize("drain", [True, False])
+def test_shooting_riser_dragon_level_returns_when_its_effects_are_negated(drain):
+    # Level 7 Riser + Level 1 Kuriboh make Stardust Dragon (8) only while the Riser is back at Level 7 (lowered to 6 by Jet Synchron)
+    d = start({"monsters": [{"card": "Jet Synchron", "zone": 1}, {"card": "Summoned Skull", "zone": 2}], "hand": ["Kuriboh"],
+               "extra_deck": ["Shooting Riser Dragon", "Stardust Dragon"], "deck": ["Jet Synchron"], "deck_filler": 10},
+              {"spells_traps": [{"card": "Skill Drain", "face_up": False}], "deck_filler": 10})
+    out = _steps(d, ["Pass*", "Special Summon Shooting Riser", "Select Jet Synchron", "Select Summoned Skull", 0, 0, "Yes", "Pass", 0,
+                     "Pass*", "Normal Summon Kuriboh", 0] + (["Activate Skill Drain"] if drain else []) + ["Pass*"])
+    assert "Jet Synchron: P1 Deck → P1 GY" in out, out[-1500:]
+    text = d.describe_decision()
+    assert ("Special Summon Stardust Dragon" in text) is drain, text
+
+
+# ---------------------------------------------------------------- Chimera Doll: no Special Summon from the hand when Macro Cosmos banished the card (FAQ 22361)
+@pytest.mark.parametrize("choice, offered", [("Send", False), ("Add", True)])
+def test_chimera_doll_summons_from_hand_only_if_the_card_reached_hand_or_gy(choice, offered):
+    d = start({"hand": ["Gimmick Puppet Bisque Doll"], "monsters": [{"card": "Cyber Dragon", "zone": 1}, {"card": "Gimmick Puppet Egg Head", "zone": 2}],
+               "extra_deck": ["Gimmick Puppet Chimera Doll"], "deck": ["Gimmick Puppet Nightmare"], "deck_filler": 10},
+              {"spells_traps": [{"card": "Macro Cosmos", "face_up": True, "zone": 1}], "deck_filler": 10})
+    out = _steps(d, ["Pass*", "Special Summon Gimmick Puppet Chimera", "Select Cyber", 0, 0, "Activate Gimmick Puppet Chimera", choice])
+    assert ("Special Summon 1 \"Gimmick Puppet\" monster from your hand?" in d.describe_decision()) is offered, out[-1500:] + d.describe_decision()
+
+
+# ---------------------------------------------------------------- Firewall Guardian still negates the attack when the target left (FAQ 22421)
+def test_firewall_guardian_negates_the_attack_even_if_the_opponents_monster_left():
+    d = start({"monsters": [{"card": "Security Dragon", "zone": 2, "summoned": "link", "properly_summoned": True}],
+               "graveyard": ["Firewall Guardian"], "deck_filler": 10},
+              {"monsters": [{"card": "Dinowrestler Terra Parkourio", "zone": 3, "summoned": "link", "properly_summoned": True}],
+               "spells_traps": [{"card": "Compulsory Evacuation Device", "face_up": False}], "deck_filler": 10})
+    out = _steps(d, ["Pass*", "End the turn", "Pass*", "End the turn", "Pass*", "Enter the Battle", "Pass", "Pass",
+                     "Attack with Security Dragon", "Dinowrestler Terra Parkourio", "Yes",
+                     "Activate Compulsory Evacuation Device", "Dinowrestler Terra Parkourio"])
+    assert "Dinowrestler Terra Parkourio: P2 Monster Zone 3 → P2 Extra Deck" in out and "The attack is negated" in out, out[-1500:]
+
+
+# ---------------------------------------------------------------- Hawk Joe does not move the target onto a monster turned face-down (FAQ 14722)
+def test_hawk_joe_keeps_the_target_when_the_new_target_was_turned_face_down():
+    d = start({"monsters": [{"card": "Blackwing Tamer - Obsidian Hawk Joe", "zone": 1, "properly_summoned": True},
+                            {"card": "Blackwing - Kris the Crack of Dawn", "zone": 2}], "deck_filler": 10},
+              {"spells_traps": [{"card": "Offerings to the Doomed", "face_up": False, "zone": 1}, {"card": "Book of Moon", "face_up": False, "zone": 2}],
+               "deck_filler": 10})
+    out = _steps(d, ["Activate Offerings", "Blackwing Tamer", "Activate Blackwing Tamer", "Activate Book of Moon", "Blackwing - Kris", "Pass*"])
+    assert "Blackwing Tamer - Obsidian Hawk Joe: P1 Monster Zone 1 → P1 GY — destroyed by an effect" in out, out[-1500:]
+
+
+# ---------------------------------------------------------------- Super All In! needs 4 Flower Cardians at resolution (FAQ 23029)
+def test_super_all_in_only_returns_the_synchro_when_fewer_than_4_remain():
+    d = start({"hand": ["Super All In!"], "monsters": [{"card": "Flower Cardian Lightshower", "zone": 2}],
+               "graveyard": [{"card": "Flower Cardian Willow with Calligrapher", "properly_summoned": True},
+                             {"card": "Flower Cardian Pine with Crane", "properly_summoned": True},
+                             {"card": "Flower Cardian Zebra Grass with Moon", "properly_summoned": True},
+                             {"card": "Flower Cardian Paulownia with Phoenix", "properly_summoned": True}], "deck_filler": 10},
+              {"hand": ["D.D. Crow"], "deck_filler": 10})
+    out = ""
+    for s in ["Activate Super All In!", "Activate D.D. Crow"]:
+        out += _until_offered(d, s)
+    out += _until_offered(d, "Main Phase 1: choose an action")
+    assert "Flower Cardian Lightshower: P1 Monster Zone 2 → P1 Extra Deck" in out, out[-2000:]
+    assert "is Special Summoned" not in out.split("Resolving Chain Link 1 (Super All In!)")[-1] and "P1 draws" not in out.split("Resolving Chain Link 1")[-1], out[-2000:]

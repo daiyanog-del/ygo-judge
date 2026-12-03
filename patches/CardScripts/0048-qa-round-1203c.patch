@@ -1,0 +1,140 @@
+diff --git a/official/c12247206.lua b/official/c12247206.lua
+index b3119fd1..8acdaa9d 100644
+--- a/official/c12247206.lua
++++ b/official/c12247206.lua
+@@ -45,7 +45,6 @@ function s.activate(e,tp,eg,ep,ev,re,r,rp)
+ 	local tc=eg:GetFirst()
+ 	local ft1=Duel.GetLocationCount(tp,LOCATION_MZONE)
+ 	if ft1>1 and Duel.IsPlayerAffectedByEffect(tp,CARD_BLUEEYES_SPIRIT) then ft1=1 end
+-	local gg=Group.CreateGroup()
+ 	local g=Duel.GetMatchingGroup(aux.NecroValleyFilter(s.filter),tp,LOCATION_HAND|LOCATION_DECK|LOCATION_GRAVE,0,nil,tc,e,tp)
+ 	if ft1>0 and tc:IsFaceup() and tc:IsRelateToEffect(e) then
+ 		if #g<=ft1 then
+@@ -55,7 +54,6 @@ function s.activate(e,tp,eg,ep,ev,re,r,rp)
+ 			local fg=g:Select(tp,ft1,ft1,nil)
+ 			s.sp(fg,tp,POS_FACEUP_ATTACK)
+ 			g:Sub(fg)
+-			gg:Merge(g)
+ 		end
+ 	end
+ 	local ft2=Duel.GetLocationCount(1-tp,LOCATION_MZONE)
+@@ -72,10 +70,9 @@ function s.activate(e,tp,eg,ep,ev,re,r,rp)
+ 				local fg=g2:Select(1-tp,ft2,ft2,nil)
+ 				s.sp(fg,1-tp,POS_FACEUP)
+ 				g2:Sub(fg)
+-				gg:Merge(g2)
+ 			end
+ 		end
+ 	end
+ 	Duel.SpecialSummonComplete()
+-	Duel.SendtoGrave(gg,REASON_EFFECT)
++	-- FAQ 19957: 空きが足りず特殊召喚できなかった同名カードは手札・デッキ・墓地に残る（墓地へ送らない）
+ end
+\ No newline at end of file
+diff --git a/official/c16780318.lua b/official/c16780318.lua
+index 3e1a2646..eabdede6 100644
+--- a/official/c16780318.lua
++++ b/official/c16780318.lua
+@@ -52,9 +52,11 @@ function s.activate(e,tp,eg,ep,ev,re,r,rp)
+ 	local td=g:GetFirst()
+ 	if td and Duel.SendtoHand(td,nil,REASON_EFFECT)~=0 and td:IsLocation(LOCATION_EXTRA) then
+ 		if Duel.GetLocationCount(tp,LOCATION_MZONE)<4 or Duel.IsPlayerAffectedByEffect(tp,CARD_BLUEEYES_SPIRIT) then return end
++		if Duel.GetMatchingGroupCount(aux.NecroValleyFilter(s.spfilter),tp,LOCATION_GRAVE,0,nil,e,tp)<4 then return end
+ 		Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_SPSUMMON)
+ 		local sg=Duel.SelectMatchingCard(tp,aux.NecroValleyFilter(s.spfilter),tp,LOCATION_GRAVE,0,4,4,nil,e,tp)
+-		if #sg>0 and Duel.SpecialSummon(sg,0,tp,tp,false,false,POS_FACEUP)~=0 then
++		-- FAQ 23029: 処理のときに特殊召喚できる花札衛が4体いなければ、特殊召喚もその後の処理もしない（EXデッキに戻すだけ）
++		if #sg==4 and Duel.SpecialSummon(sg,0,tp,tp,false,false,POS_FACEUP)~=0 then
+ 			Duel.BreakEffect()
+ 			local p,d=Duel.GetChainInfo(0,CHAININFO_TARGET_PLAYER,CHAININFO_TARGET_PARAM)
+ 			if Duel.Draw(tp,1,REASON_EFFECT)==0 then return end
+diff --git a/official/c33541430.lua b/official/c33541430.lua
+index f0fafb88..224d57a9 100644
+--- a/official/c33541430.lua
++++ b/official/c33541430.lua
+@@ -12,7 +12,6 @@ function s.initial_effect(c)
+ 	e2:SetCountLimit(1)
+ 	e2:SetProperty(EFFECT_FLAG_PLAYER_TARGET)
+ 	e2:SetRange(LOCATION_MZONE)
+-	e2:SetCost(s.drcost)
+ 	e2:SetTarget(s.drtg)
+ 	e2:SetOperation(s.drop)
+ 	c:RegisterEffect(e2)
+@@ -24,8 +23,8 @@ function s.initial_effect(c)
+ 	c:RegisterEffect(e3)
+ end
+ s.listed_series={SET_FLOWER_CARDIAN}
+-function s.drcost(e,tp,eg,ep,ev,re,r,rp,chk)
+-	if chk==0 then return true end
++-- FAQ 9465: ドローフェイズのスキップは効果の処理で適用する（コストではない）。効果が無効になればスキップしない
++function s.skipdp(e,tp)
+ 	local e1=Effect.CreateEffect(e:GetHandler())
+ 	e1:SetType(EFFECT_TYPE_FIELD)
+ 	e1:SetProperty(EFFECT_FLAG_PLAYER_TARGET)
+@@ -41,6 +40,7 @@ function s.drtg(e,tp,eg,ep,ev,re,r,rp,chk)
+ 	Duel.SetOperationInfo(0,CATEGORY_DRAW,nil,0,tp,1)
+ end
+ function s.drop(e,tp,eg,ep,ev,re,r,rp)
++	s.skipdp(e,tp)
+ 	local p,d=Duel.GetChainInfo(0,CHAININFO_TARGET_PLAYER,CHAININFO_TARGET_PARAM)
+ 	if Duel.Draw(p,d,REASON_EFFECT)~=0 then
+ 		local tc=Duel.GetOperatedGroup():GetFirst()
+diff --git a/official/c68431965.lua b/official/c68431965.lua
+index cecb0c5d..54e28c20 100644
+--- a/official/c68431965.lua
++++ b/official/c68431965.lua
+@@ -52,9 +52,9 @@ function s.lvop(e,tp,eg,ep,ev,re,r,rp)
+ 	local e1=Effect.CreateEffect(c)
+ 	e1:SetType(EFFECT_TYPE_SINGLE)
+ 	e1:SetCode(EFFECT_UPDATE_LEVEL)
+-	e1:SetProperty(EFFECT_FLAG_CANNOT_DISABLE)
++	-- FAQ 21800: 自身のレベルを下げる効果は、スキルドレインなどでこのカードの効果が無効になると適用がなくなる（同じ扱いの銀河の魔導師などと同じ書き方）
+ 	e1:SetValue(-lv)
+-	e1:SetReset(RESET_EVENT|RESETS_STANDARD)
++	e1:SetReset(RESET_EVENT|RESETS_STANDARD_DISABLE)
+ 	c:RegisterEffect(e1)
+ 	--Cannot activate the effects of monsters with the same name
+ 	local e2=Effect.CreateEffect(c)
+diff --git a/official/c81983656.lua b/official/c81983656.lua
+index 134cc3d3..24d2fb80 100644
+--- a/official/c81983656.lua
++++ b/official/c81983656.lua
+@@ -92,7 +92,8 @@ function s.cetg(e,tp,eg,ep,ev,re,r,rp,chk,chkc)
+ end
+ function s.ceop(e,tp,eg,ep,ev,re,r,rp)
+ 	local tc=Duel.GetFirstTarget()
+-	if tc and tc:IsRelateToEffect(e) then
++	-- FAQ 14722: 移し替える先が処理のときに正しい対象でなければ（月の書で裏側になったなど）、移し替えない
++	if tc and tc:IsRelateToEffect(e) and Duel.CheckChainTarget(ev,tc) then
+ 		Duel.ChangeTargetCard(ev,Group.FromCards(tc))
+ 	end
+ end
+\ No newline at end of file
+diff --git a/official/c86605184.lua b/official/c86605184.lua
+index 171323f5..4f9cb06c 100644
+--- a/official/c86605184.lua
++++ b/official/c86605184.lua
+@@ -61,7 +61,8 @@ end
+ function s.atkop(e,tp,eg,ep,ev,re,r,rp)
+ 	local c=e:GetHandler()
+ 	local tc=e:GetLabelObject()
+-	if tc and tc:IsRelateToBattle() and tc:IsFaceup() and Duel.NegateAttack() then
++	-- FAQ 22421: 相手モンスターが場を離れていても攻撃は無効にする（攻撃力と耐性は適用しない）
++	if Duel.NegateAttack() and tc and tc:IsRelateToBattle() and tc:IsFaceup() then
+ 		--ATK becomes 0
+ 		local e1=Effect.CreateEffect(c)
+ 		e1:SetType(EFFECT_TYPE_SINGLE)
+diff --git a/official/c97520532.lua b/official/c97520532.lua
+index 6bb84d18..af21efb3 100644
+--- a/official/c97520532.lua
++++ b/official/c97520532.lua
+@@ -34,7 +34,8 @@ end
+ function s.thtgop(e,tp,eg,ep,ev,re,r,rp)
+ 	Duel.Hint(HINT_SELECTMSG,tp,aux.Stringid(id,1))
+ 	local sc=Duel.SelectMatchingCard(tp,s.thtgfilter,tp,LOCATION_DECK,0,1,1,nil):GetFirst()
+-	if sc and aux.ToHandOrElse(sc,tp)>0 then
++	-- FAQ 22361: マクロコスモスなどで墓地へ行かず除外されたら、手札からの特殊召喚はできない
++	if sc and aux.ToHandOrElse(sc,tp)>0 and sc:IsLocation(LOCATION_HAND|LOCATION_GRAVE) then
+ 		if sc:IsLocation(LOCATION_HAND) then Duel.ShuffleHand(tp) end
+ 		local fg=Duel.GetFieldGroup(tp,LOCATION_MZONE,0)
+ 		local hg=Duel.GetMatchingGroup(s.spfilter,tp,LOCATION_HAND,0,nil,e,tp)
