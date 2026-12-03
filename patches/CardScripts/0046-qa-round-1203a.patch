@@ -1,0 +1,131 @@
+diff --git a/official/c14087893.lua b/official/c14087893.lua
+index 79f2c0f0..d6dde823 100644
+--- a/official/c14087893.lua
++++ b/official/c14087893.lua
+@@ -13,11 +13,15 @@ function s.initial_effect(c)
+ 	e1:SetHintTiming(TIMING_END_PHASE,TIMING_STANDBY_PHASE|TIMING_MAIN_END|TIMING_BATTLE_START|TIMING_BATTLE_PHASE|TIMINGS_CHECK_MONSTER_E)
+ 	c:RegisterEffect(e1)
+ end
++-- FAQ 24431: 効果で裏側守備表示にならないモンスター（ゴーストリック・マスター アルカードなど）も対象にして発動できる（処理では裏側にならない）。リンクとトークンはもともと裏側にできないので選べない
++function s.tgfilter(c)
++	return c:IsCanTurnSet() or (c:IsFaceup() and not c:IsType(TYPE_LINK|TYPE_TOKEN) and c:IsHasEffect(EFFECT_CANNOT_TURN_SET))
++end
+ function s.target(e,tp,eg,ep,ev,re,r,rp,chk,chkc)
+-	if chkc then return chkc:IsLocation(LOCATION_MZONE) and chkc:IsCanTurnSet() end
+-	if chk==0 then return Duel.IsExistingTarget(Card.IsCanTurnSet,tp,LOCATION_MZONE,LOCATION_MZONE,1,nil) end
++	if chkc then return chkc:IsLocation(LOCATION_MZONE) and s.tgfilter(chkc) end
++	if chk==0 then return Duel.IsExistingTarget(s.tgfilter,tp,LOCATION_MZONE,LOCATION_MZONE,1,nil) end
+ 	Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_TARGET)
+-	local g=Duel.SelectTarget(tp,Card.IsCanTurnSet,tp,LOCATION_MZONE,LOCATION_MZONE,1,1,nil)
++	local g=Duel.SelectTarget(tp,s.tgfilter,tp,LOCATION_MZONE,LOCATION_MZONE,1,1,nil)
+ 	Duel.SetOperationInfo(0,CATEGORY_POSITION,g,1,tp,POS_FACEDOWN_DEFENSE)
+ end
+ function s.activate(e,tp,eg,ep,ev,re,r,rp)
+diff --git a/official/c27024795.lua b/official/c27024795.lua
+index ecad871a..41e626d0 100644
+--- a/official/c27024795.lua
++++ b/official/c27024795.lua
+@@ -55,7 +55,8 @@ end
+ function s.spop(e,tp,eg,ep,ev,re,r,rp)
+ 	local g=Duel.GetMatchingGroup(s.matfilter,tp,LOCATION_DECK|LOCATION_MZONE,0,nil)
+ 	local rg=aux.SelectUnselectGroup(g,e,tp,3,3,s.spcheck,1,tp,HINTMSG_TOGRAVE)
+-	if #rg==3 and Duel.SendtoGrave(rg,REASON_EFFECT)==3 then
++	-- FAQ 22799: マクロコスモスなどで墓地へ行かず除外されたら、その後の特殊召喚はしない
++	if #rg==3 and Duel.SendtoGrave(rg,REASON_EFFECT)==3 and Duel.GetOperatedGroup():FilterCount(Card.IsLocation,nil,LOCATION_GRAVE)==3 then
+ 		Duel.BreakEffect()
+ 		Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_SPSUMMON)
+ 		local sg=Duel.SelectMatchingCard(tp,s.spfilter,tp,LOCATION_EXTRA,0,1,1,nil,e,tp)
+diff --git a/official/c35480699.lua b/official/c35480699.lua
+index 1de8ddb6..e3d91ed5 100644
+--- a/official/c35480699.lua
++++ b/official/c35480699.lua
+@@ -12,8 +12,12 @@ function s.initial_effect(c)
+ 	e1:SetOperation(s.activate)
+ 	c:RegisterEffect(e1)
+ end
++-- FAQ 24431: 効果で裏側守備表示にならないモンスター（ゴーストリック・マスター アルカードなど）だけが場にいても発動できる（処理では裏側にならない）。リンクとトークンはもともと裏側にできないので数えない
++function s.tgfilter(c)
++	return c:IsCanTurnSet() or (c:IsFaceup() and not c:IsType(TYPE_LINK|TYPE_TOKEN) and c:IsHasEffect(EFFECT_CANNOT_TURN_SET))
++end
+ function s.target(e,tp,eg,ep,ev,re,r,rp,chk)
+-	if chk==0 then return Duel.IsExistingMatchingCard(Card.IsCanTurnSet,tp,LOCATION_MZONE,LOCATION_MZONE,1,nil) end
++	if chk==0 then return Duel.IsExistingMatchingCard(s.tgfilter,tp,LOCATION_MZONE,LOCATION_MZONE,1,nil) end
+ 	local g=Duel.GetMatchingGroup(Card.IsCanTurnSet,tp,LOCATION_MZONE,LOCATION_MZONE,nil)
+ 	Duel.SetOperationInfo(0,CATEGORY_POSITION,g,#g,tp,POS_FACEDOWN_DEFENSE)
+ end
+diff --git a/official/c59160188.lua b/official/c59160188.lua
+index afc54ed1..cca4be63 100644
+--- a/official/c59160188.lua
++++ b/official/c59160188.lua
+@@ -40,6 +40,8 @@ function s.initial_effect(c)
+ 	local e6=Effect.CreateEffect(c)
+ 	e6:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
+ 	e6:SetCode(EVENT_RELEASE)
++	-- FAQ 8112: 王宮の勅命などで効果が無効の間にリリースされたモンスターも数える（数える処理は無効にならない）
++	e6:SetProperty(EFFECT_FLAG_CANNOT_DISABLE)
+ 	e6:SetLabelObject(e5)
+ 	e6:SetRange(LOCATION_FZONE)
+ 	e6:SetOperation(s.regop)
+diff --git a/official/c72648810.lua b/official/c72648810.lua
+index 636ccace..d3586f9d 100644
+--- a/official/c72648810.lua
++++ b/official/c72648810.lua
+@@ -23,17 +23,18 @@ end
+ function s.target(e,tp,eg,ep,ev,re,r,rp,chk)
+ 	local rc=re:GetHandler()
+ 	local relation=rc:IsRelateToEffect(re)
+-	if chk==0 then return rc:IsAbleToRemove(tp)
++	-- FAQ 18016: 発動したモンスターがすでに除外されていても発動できる（無効にするだけで、除外はしない）
++	if chk==0 then return rc:IsAbleToRemove(tp) or rc:IsLocation(LOCATION_REMOVED)
+ 		or (not relation and Duel.IsPlayerCanRemove(tp)) end
+ 	Duel.SetOperationInfo(0,CATEGORY_NEGATE,eg,1,0,0)
+-	if relation then
++	if relation and not rc:IsLocation(LOCATION_REMOVED) then
+ 		Duel.SetOperationInfo(0,CATEGORY_REMOVE,rc,1,rc:GetControler(),rc:GetLocation())
+ 	else
+ 		Duel.SetOperationInfo(0,CATEGORY_REMOVE,nil,0,0,rc:GetPreviousLocation())
+ 	end
+ end
+ function s.activate(e,tp,eg,ep,ev,re,r,rp)
+-	if Duel.NegateActivation(ev) and re:GetHandler():IsRelateToEffect(re) then
++	if Duel.NegateActivation(ev) and re:GetHandler():IsRelateToEffect(re) and not re:GetHandler():IsLocation(LOCATION_REMOVED) then
+ 		Duel.Remove(eg,POS_FACEUP,REASON_EFFECT)
+ 	end
+ end
+\ No newline at end of file
+diff --git a/official/c983995.lua b/official/c983995.lua
+index 7ea9dd38..edb1e145 100644
+--- a/official/c983995.lua
++++ b/official/c983995.lua
+@@ -28,8 +28,11 @@ function s.condition(e,tp,eg,ep,ev,re,r,rp)
+ 	if rp==tp or not Duel.IsChainNegatable(ev) then return false end
+ 	if re:IsHasCategory(CATEGORY_NEGATE)
+ 		and Duel.GetChainInfo(ev-1,CHAININFO_TRIGGERING_EFFECT):IsHasType(EFFECT_TYPE_ACTIVATE) then return false end
+-	local ex,tg,tc=Duel.GetOperationInfo(ev,CATEGORY_TOHAND)
+-	return ex and tg~=nil and tc+tg:FilterCount(Card.IsOnField,nil)-#tg>0
++	local ex,tg,tc,_,loc=Duel.GetOperationInfo(ev,CATEGORY_TOHAND)
++	if not ex then return false end
++	-- FAQ 24433: 対象を取らずにフィールドのカードを手札に戻す効果（宇宙的ハリケーンなど）にも発動できる（フィールドの他のカードの有無は見ない）
++	if tg==nil then return loc~=nil and (loc&LOCATION_ONFIELD)~=0 end
++	return tc+tg:FilterCount(Card.IsOnField,nil)-#tg>0
+ end
+ function s.target(e,tp,eg,ep,ev,re,r,rp,chk)
+ 	if chk==0 then return Duel.IsExistingMatchingCard(Card.IsAbleToGrave,tp,0,LOCATION_ONFIELD|LOCATION_HAND,1,nil) end
+diff --git a/pre-release/c101403008.lua b/pre-release/c101403008.lua
+index f2b5ef15..f3f7375b 100644
+--- a/pre-release/c101403008.lua
++++ b/pre-release/c101403008.lua
+@@ -54,7 +54,12 @@ function s.sptg(e,tp,eg,ep,ev,re,r,rp,chk,chkc)
+ 		and c:IsCanBeSpecialSummoned(e,0,tp,false,false) end
+ 	Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_RTOHAND)
+ 	local g=Duel.SelectTarget(tp,s.rthexfilter,tp,LOCATION_MZONE,0,1,1,nil,tp)
+-	Duel.SetOperationInfo(0,CATEGORY_TOHAND,g,1,tp,0)
++	-- FAQ 24433: 融合・S・X・リンクを対象にしたときは EX デッキに戻す効果で、手札に戻す効果としては扱わない（リ・バウンドを発動できない）
++	if g:GetFirst():IsType(TYPE_EXTRA) then
++		Duel.SetOperationInfo(0,CATEGORY_TOEXTRA,g,1,tp,0)
++	else
++		Duel.SetOperationInfo(0,CATEGORY_TOHAND,g,1,tp,0)
++	end
+ 	Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,c,1,tp,0)
+ end
+ function s.spop(e,tp,eg,ep,ev,re,r,rp)

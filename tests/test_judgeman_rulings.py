@@ -4003,3 +4003,108 @@ def test_listed_numbers_still_walk_through_the_same_players_decisions():
     _until_offered(d, "Activate Unchained Malevolent Magistrate Kamura")
     out = d.play([0, 0, 0, 0])
     assert "Unchained Malevolent Magistrate Kamura is Special Summoned" in out, out[-1500:]
+
+
+# ---------------------------------------------------------------- Book of Moon / Eclipse on a monster that cannot be turned face-down (FAQ 24431)
+@pytest.mark.parametrize("book", ["Book of Moon", "Book of Eclipse"])
+def test_books_can_be_activated_on_ghostrick_alucard_but_it_stays_face_up(book):
+    d = start({"hand": [book], "monsters": [{"card": "Ghostrick Master Alucard", "zone": 1, "position": "attack"}], "deck_filler": 10},
+              {"deck_filler": 10})
+    out = _until_offered(d, f"Activate {book}")
+    out += _until_offered(d, "Main Phase 1: choose an action")
+    assert f"Resolving Chain Link 1 ({book})" in out, out[-1500:]
+    assert "Change the battle position of Ghostrick Master Alucard" in d.describe_decision(), d.describe_decision()
+
+
+def test_book_of_moon_still_cannot_target_a_link_monster():
+    d = start({"hand": ["Book of Moon"], "monsters": [{"card": "Linkuriboh", "zone": 5}], "deck_filler": 10}, {"deck_filler": 10})
+    _until_offered(d, "Main Phase 1: choose an action")
+    assert "Activate Book of Moon" not in d.describe_decision(), d.describe_decision()
+
+
+# ---------------------------------------------------------------- Alviss does not summon an Aesir when Macro Cosmos banishes the 3 (FAQ 22799)
+def _alviss_until_send(p2):
+    d = start({"hand": ["Alviss of the Nordic Alfar"], "monsters": [{"card": "Dverg of the Nordic Alfar", "zone": 1}],
+               "extra_deck": ["Gullveig of the Nordic Ascendant", "Thor, Lord of the Aesir"],
+               "deck": ["Ljosalf of the Nordic Alfar", "Svartalf of the Nordic Alfar", "Dverg of the Nordic Alfar"], "deck_filler": 10}, p2)
+    out = ""
+    for s in ["Special Summon Gullveig of the Nordic Ascendant", "Select Dverg of the Nordic Alfar (P1 Monster Zone 1)",
+              "Activate Gullveig of the Nordic Ascendant", "Select Alviss of the Nordic Alfar", "Finish",
+              "Ljosalf of the Nordic Alfar (P1 Deck)", "Yes"]:
+        out += _until_offered(d, s)
+    return d, out
+
+
+def _alviss_send(d):
+    out = ""
+    for s in ["Select Dverg of the Nordic Alfar (P1 Deck)", "Select Svartalf of the Nordic Alfar (P1 Deck)",
+              "Select Ljosalf of the Nordic Alfar (P1 Monster Zone 1)"]:
+        out += _until_offered(d, s)
+    return out + _until_offered(d, "Main Phase 1: choose an action")
+
+
+def test_alviss_does_not_summon_when_macro_cosmos_banishes_the_monsters():
+    d, out = _alviss_until_send({"spells_traps": [{"card": "Macro Cosmos", "face_up": False}], "deck_filler": 10})
+    out += _until_offered(d, "Activate Macro Cosmos")
+    out += _alviss_send(d)
+    assert "Ljosalf of the Nordic Alfar: P1 Monster Zone 1 → P1 banished" in out, out[-1500:]
+    assert "Thor, Lord of the Aesir is Special Summoned" not in out, out[-1500:]
+
+
+def test_alviss_still_summons_normally():
+    d, out = _alviss_until_send({"deck_filler": 10})
+    out += _alviss_send(d)
+    assert "Thor, Lord of the Aesir is Special Summoned" in out, out[-1500:]
+
+
+# ---------------------------------------------------------------- Lair of Darkness counts Tributes while negated by Imperial Order (FAQ 8112)
+def test_lair_of_darkness_counts_a_tribute_made_while_imperial_order_negates_it():
+    d = start({"hand": ["Mobius the Frost Monarch"], "monsters": [{"card": "Mystical Shine Ball", "position": "attack", "zone": 1}],
+               "field_spell": {"card": "Lair of Darkness", "face_up": True}, "deck_filler": 10},
+              {"spells_traps": [{"card": "Imperial Order", "face_up": False}], "deck_filler": 10})
+    out = ""
+    for s in ["Activate Imperial Order", "Normal Summon Mobius the Frost Monarch", "Yes", "Imperial Order (P2 Spell & Trap Zone 1)",
+              "End the turn"]:
+        out += _until_offered(d, s)
+    out += _until_offered(d, "Main Phase 1: choose an action", limit=30)
+    assert "Imperial Order: P2 Spell & Trap Zone 1 → P2 GY" in out, out[-2000:]
+    assert "Torment Token is Special Summoned" in out, out[-2000:]
+
+
+# ---------------------------------------------------------------- Unwavering Bond on an already banished Pendulum monster (FAQ 18016)
+def test_unwavering_bond_negates_a_banished_ariadne_without_banishing_it_again():
+    d = start({"spells_traps": [{"card": "Bottomless Trap Hole", "face_up": False}, {"card": "Unwavering Bond", "face_up": False}],
+               "deck_filler": 10},
+              {"hand": ["Guiding Ariadne"], "deck": ["Mystical Shine Ball", "Solemn Judgment", "Solemn Strike", "Solemn Warning"],
+               "deck_filler": 6})
+    out = ""
+    for s in ["End the turn", "Normal Summon Guiding Ariadne", "Activate Bottomless Trap Hole", "Yes", "Activate Unwavering Bond"]:
+        out += _until_offered(d, s)
+    out += _until_offered(d, "Main Phase 1: choose an action")
+    assert "Chain Link 1 (Guiding Ariadne): its activation is negated" in out, out[-1500:]
+    assert "P2 banished → P2 banished" not in out and "Select the card(s) to add to your hand" not in out, out[-1500:]
+
+
+# ---------------------------------------------------------------- Rebound and effects that return cards to the hand (FAQ 24433)
+def test_rebound_can_answer_spatial_trunade_which_does_not_target():
+    d = start({"monsters": [{"card": "Kuriboh", "zone": 1}], "spells_traps": [{"card": "Rebound", "face_up": False}], "deck_filler": 10},
+              {"hand": ["Spatial Trunade", "Mystical Shine Ball"], "deck_filler": 10})
+    for s in ["End the turn", "Normal Summon Mystical Shine Ball", "Activate Spatial Trunade"]:
+        _until_offered(d, s)
+    for _ in range(3):
+        if "may respond" in d.describe_decision():
+            break
+        d.play([0])
+    assert "Activate Rebound" in d.describe_decision(), d.describe_decision()
+
+
+@pytest.mark.parametrize("target, offered", [
+    ({"card": "Stardust Dragon", "zone": 1, "summoned": "synchro", "properly_summoned": True}, False),
+    ({"card": "Harpie Lady", "zone": 1}, True)])
+def test_rebound_and_alluring_dance_depends_on_whether_the_target_goes_to_the_hand(target, offered):
+    d = start({"spells_traps": [{"card": "Rebound", "face_up": False}], "deck_filler": 10},
+              {"hand": ["Harpie Lady - Alluring Dance"], "monsters": [target], "deck_filler": 10})
+    _until_offered(d, "End the turn")
+    _until_offered(d, "Activate Harpie Lady - Alluring Dance")
+    text = d.describe_decision()
+    assert ("Activate Rebound" in text) is offered, text
