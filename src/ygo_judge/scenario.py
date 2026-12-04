@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .cards import (
     EXTRA_DECK_TYPES,
+    TYPE_FIELD,
     TYPE_FUSION,
     TYPE_LINK,
     TYPE_MONSTER,
@@ -85,7 +86,7 @@ class Monster(ScenarioModel):
 
 
 class SpellTrap(ScenarioModel):
-    card: CardRef = Field(description="Card name or passcode.")
+    card: CardRef = Field(description="Card name or passcode. Spells and Traps; a monster card only face-up (e.g. equipped). Field Spells go in field_spell.")
     zone: int | None = Field(None, description="Spell & Trap Zone 1-5. Default: next free zone.")
     face_up: bool = Field(False, description="false = Set (face-down). Set cards can be activated right away.")
     equipped_to: str | None = Field(
@@ -311,6 +312,14 @@ def _build(setup: Setup, cards: CardDB, activate: bool) -> tuple[str, list[Start
             b.placed.append((player, b.add(card, player, "LOCATION_PZONE", index, "POS_FACEUP"), card))
         for st in ps.spells_traps:
             card = b.card(st.card)
+            # JudgemanAI 2026-12-04: the AI Set a Fusion Monster that shares a Trap's name here and the engine accepted it
+            if card.is_(TYPE_FIELD):
+                raise ValueError(f"{card.name} is a Field Spell; put it in field_spell, not spells_traps.")
+            if card.is_(TYPE_MONSTER) and not st.face_up:
+                raise ValueError(
+                    f"{card.name} is a monster card and can't be Set in the Spell & Trap Zone; put it in monsters. "
+                    "If you meant a Spell/Trap with a similar name, use its exact name or passcode."
+                )
             if st.zone is None:
                 seq = next((s for s in range(5) if s not in used), None)
                 if seq is None:

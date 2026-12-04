@@ -733,6 +733,24 @@ def test_one_extra_monster_zone_cannot_hold_both_players_monsters(p1_zone, p2_zo
         Duel(db, Setup.model_validate(emz_setup(p1_zone, p2_zone)))
 
 
+def test_a_monster_card_cannot_be_set_in_the_spell_trap_zone():
+    # the AI Set the Fusion Monster "Egyptian God Slime" instead of the Trap "The Sun God's Protector - Egyptian God Slime"
+    with pytest.raises(ValueError, match="monster card and can't be Set"):
+        start({"spells_traps": [{"card": "Egyptian God Slime", "face_up": False}], "deck_filler": 5})
+
+
+def test_a_field_spell_cannot_go_in_the_spell_trap_zone():
+    with pytest.raises(ValueError, match="put it in field_spell"):
+        start({"spells_traps": [{"card": "Fusion Gate", "face_up": True}], "deck_filler": 5})
+
+
+def test_a_face_up_monster_card_in_the_spell_trap_zone_is_marked_on_the_board():
+    d = start({"spells_traps": [{"card": "Ghost Ogre & Snow Rabbit", "face_up": True}], "deck_filler": 5})
+    assert "Spell & Trap Zone 1: Ghost Ogre & Snow Rabbit, monster card, face-up" in d.board(), d.board()
+    d = start({"spells_traps": [{"card": "Book of Moon", "face_up": False}], "deck_filler": 5})
+    assert "monster card" not in d.board(), d.board()
+
+
 def test_each_player_can_use_a_different_extra_monster_zone():
     d = Duel(db, Setup.model_validate(emz_setup("EMZ left", "EMZ left")))
     d.play([])

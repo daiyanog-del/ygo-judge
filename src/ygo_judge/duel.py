@@ -10,7 +10,7 @@ from collections import deque
 from dataclasses import dataclass
 
 from . import engine as E
-from .cards import CardDB, normalize
+from .cards import TYPE_MONSTER, TYPE_PENDULUM, CardDB, normalize
 from .messages import PROMPTS, Loc, Msg, decode
 from .scenario import Setup, StartActivation, build_duel_script, build_puzzle
 
@@ -887,6 +887,10 @@ class Duel:
                 )
         if info.get("status", 0) & STATUS_DISABLED:
             parts.append("effects negated")
+        if location == E.LOCATION_SZONE:
+            card = self.cards.get(code)
+            if card is not None and card.is_(TYPE_MONSTER) and not card.is_(TYPE_PENDULUM):
+                parts.insert(1, "monster card")  # treated as a Spell/Trap here (equipped, Continuous Spell...)
         if location == E.LOCATION_SZONE and info.get("status", 0) & STATUS_SET_TURN:
             parts.append("Set this turn")
         if info.get("materials"):
